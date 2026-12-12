@@ -60,10 +60,24 @@ const I = {
   minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   spark: '<svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
+  empty: '<svg viewBox="0 0 24 24"><path d="M9 3h6v3H9zM7 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M5 17h14" stroke-dasharray="2 2"/></svg>',
+  refill: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
 };
 let toastT;
-function toast(text) { $("toast").textContent = text; $("toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 2200); }
+function toast(text, action) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.toggle("has-action", !!action);
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action.label;
+    b.onclick = () => { clearTimeout(toastT); t.classList.remove("show"); action.run(); };
+    t.append(b);
+  }
+  t.classList.add("show"); clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("show"), action ? 5000 : 2200);
+}
 
 // ---------- Overlays ----------
 const openOv = id => { $(id).classList.add("show"); document.body.style.overflow = "hidden"; };
@@ -324,11 +338,27 @@ function wear(id, delta) {
   document.querySelectorAll(`[data-count="${id}"]`).forEach(el => { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); });
   if (delta > 0) toast(`${display(p)} · ${p.worn}× getragen`);
 }
+// Sofort löschen – mit „Rückgängig“ im Hinweis
 function del(id) {
-  const p = items.find(x => x.id === id);
-  if (!confirm(`„${display(p)}“ wirklich löschen?`)) return;
-  items = items.filter(x => x.id !== id); save(); closeOv("detailOverlay"); render(); toast("Gelöscht");
+  const i = items.findIndex(x => x.id === id); if (i < 0) return;
+  const [p] = items.splice(i, 1);
+  save(); closeOv("detailOverlay"); render();
+  toast(`„${display(p)}“ entfernt`, { label: "Rückgängig", run: () => { items.splice(Math.min(i, items.length), 0, p); save(); render(); toast("Wiederhergestellt"); } });
 }
+// Leer gegangen → ausgegraut ganz unten; nachgekauft → wieder normal
+function setEmpty(id, empty) {
+  const p = items.find(x => x.id === id); if (!p) return;
+  if (empty) { p.empty = Date.now(); }
+  else { delete p.empty; p.bought = (p.bought || 1) + 1; }
+  save(); render();
+  if ($("detailOverlay").classList.contains("show")) openDetail(id);
+  toast(empty ? `${display(p)} ist leer – steht jetzt unten` : `${display(p)} nachgekauft · ${p.bought}. Flasche`,
+    empty ? { label: "Rückgängig", run: () => { delete p.empty; save(); render(); if ($("detailOverlay").classList.contains("show")) openDetail(id); } } : null);
+}
+const cornerBtns = p => `<div class="corner" onclick="event.stopPropagation()">
+  ${p.empty ? "" : `<button onclick="setEmpty(${p.id},true)" title="Leer gegangen" aria-label="Als leer markieren">${I.empty}</button>`}
+  <button class="x" onclick="del(${p.id})" title="Aus der Sammlung entfernen" aria-label="Entfernen">${I.close}</button></div>`;
+const refillBtn = p => `<button class="refill" onclick="event.stopPropagation();setEmpty(${p.id},false)">${I.refill}Nachgekauft</button>`;
 
 const quick = p => `<div class="quick" onclick="event.stopPropagation()">
   <button onclick="wear(${p.id},-1)" title="Einmal abziehen">${I.minus}</button>
@@ -338,8 +368,9 @@ const dupeLine = p => p.fake ? `Dupe: <b>${esc(p.fake)}</b>` : `Original`;
 
 function renderToday() {
   const s = seasonNow();
-  const pool = items.filter(p => p.seasons.includes(s));
-  const cands = (pool.length ? pool : items).slice().sort((a, b) => (a.lastWorn || 0) - (b.lastWorn || 0));
+  const active = items.filter(p => !p.empty);
+  const pool = active.filter(p => p.seasons.includes(s));
+  const cands = (pool.length ? pool : active).slice().sort((a, b) => (a.lastWorn || 0) - (b.lastWorn || 0));
   if (!cands.length) { $("today").classList.remove("show"); return; }
   const p = cands[todaySkip % cands.length];
   $("today").classList.add("show");
@@ -389,9 +420,9 @@ function render() {
     az: (a, b) => display(a).localeCompare(display(b), "de"),
     brand: (a, b) => a.brand.localeCompare(b.brand, "de") || a.name.localeCompare(b.name, "de"),
   };
-  list.sort(sorters[$("sort").value]);
+  list.sort((a, b) => (!!a.empty - !!b.empty) || sorters[$("sort").value](a, b));   // leere immer ganz unten
 
-  $("sCount").textContent = items.length;
+  $("sCount").textContent = items.filter(p => !p.empty).length;
   $("sWorn").textContent = items.reduce((s, p) => s + p.worn, 0);
   const fav = [...items].sort((a, b) => b.worn - a.worn)[0];
   $("sFav").textContent = fav && fav.worn ? display(fav) : "–";
@@ -409,25 +440,27 @@ function render() {
   if (view === "grid") {
     $("list").className = "grid";
     $("list").innerHTML = list.map((p, i) => `
-      <article class="card" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="openDetail(${p.id})">
-        <span class="badge ${p.fake ? "" : "orig"}">${p.fake ? "Dupe" : "Original"}</span>
+      <article class="card${p.empty ? " is-empty" : ""}" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="openDetail(${p.id})">
+        <span class="badge ${p.empty ? "gone" : p.fake ? "" : "orig"}">${p.empty ? "Leer" : p.fake ? "Dupe" : "Original"}</span>
+        ${cornerBtns(p)}
         <div class="card-img" style="background-image:url('${esc(px(p.img))}')"></div>
         <div class="card-body">
           <div class="brand">${esc(p.brand)}</div>
           <div class="name">${esc(p.name)}</div>
           <div class="dupe">${dupeLine(p)}</div>
-          <div class="card-foot">${seasonDots(p.seasons)}${quick(p)}</div>
+          <div class="card-foot">${seasonDots(p.seasons)}${p.empty ? refillBtn(p) : quick(p)}</div>
         </div>
       </article>`).join("");
   } else {
     $("list").className = "rows";
     $("list").innerHTML = list.map((p, i) => `
-      <div class="row" style="animation-delay:${Math.min(i, 15) * 20}ms" onclick="openDetail(${p.id})">
+      <div class="row${p.empty ? " is-empty" : ""}" style="animation-delay:${Math.min(i, 15) * 20}ms" onclick="openDetail(${p.id})">
         <div class="row-img" style="background-image:url('${esc(px(p.img))}')"></div>
         <div><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div></div>
         <div class="dupe col-dupe">${dupeLine(p)}</div>
-        <div class="last">${ago(p.lastWorn)}</div>
-        ${quick(p)}
+        <div class="last">${p.empty ? "leer seit " + ago(p.empty).replace(/^vor /, "") : ago(p.lastWorn)}</div>
+        ${p.empty ? refillBtn(p) : quick(p)}
+        ${cornerBtns(p)}
       </div>`).join("");
   }
 }
@@ -449,13 +482,15 @@ function openDetail(id) {
       <h2>${esc(p.name)}</h2>
       <div class="d-dupe">${p.fake ? `Dein Dupe: <b>${esc(p.fake)}</b>` : "Du hast das Original"}</div>
       ${p.description ? `<p class="pdesc">${esc(p.description)}</p>` : ""}
-      <div class="d-count"><div><b class="d-num" data-count="${p.id}">${p.worn}</b><small>× getragen · zuletzt ${ago(p.lastWorn)}</small></div>${quick(p)}</div>
+      ${p.empty ? `<div class="d-empty">${I.empty}<div><b>Leer gegangen</b><small>${ago(p.empty)} · ${p.worn}× getragen</small></div>${refillBtn(p)}</div>` : ""}
+      <div class="d-count"><div><b class="d-num" data-count="${p.id}">${p.worn}</b><small>× getragen · zuletzt ${ago(p.lastWorn)}${p.bought > 1 ? ` · ${p.bought}. Flasche` : ""}</small></div>${p.empty ? "" : quick(p)}</div>
       <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span>${esc(v)}</div>`).join("")}</div>
       <div class="label">Duftpyramide</div>
       <div class="pyr" style="margin-top:0">${pyramid(p)}</div>
       <div class="d-actions">
         <button class="link" onclick="openEdit(${p.id})">Bearbeiten / Bild ändern</button>
-        <button class="link danger" onclick="del(${p.id})">Löschen</button>
+        ${p.empty ? "" : `<button class="link" onclick="setEmpty(${p.id},true)">Leer gegangen</button>`}
+        <button class="link danger" onclick="del(${p.id})">Entfernen</button>
       </div>
     </div>`;
   openOv("detailOverlay");
