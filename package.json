@@ -1,0 +1,13 @@
+{
+  "name": "parfum-datenbank",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "dependencies": {
+    "ai": "^7.1.5",
+    "redis": "^6.4.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,594 +1,168 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parfum-Datenbank</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<title>Duftarchiv</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%23d9a86c'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%23d9a86c'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg:#f4efe8; --panel:#fffdf9; --ink:#231c17; --mute:#8b7e72; --line:#e7ddd1;
-    --gold:#a8783f; --gold-2:#d8b27c; --gold-soft:#f1e4d1; --dark:#1f1813; --dark-2:#2c231c;
-    --shadow:0 18px 50px -18px #3a24105e;
-    --serif:"Cormorant Garamond", Georgia, serif; --sans:Inter, system-ui, sans-serif;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:var(--sans); background:var(--bg); color:var(--ink); min-height:100vh; }
-  button { font-family:inherit; cursor:pointer; }
-  .wrap { max-width:1120px; margin:auto; padding:0 22px; }
-
-  /* ---------- Kopf ---------- */
-  header { background:radial-gradient(1200px 400px at 85% -20%, #4a3524 0%, transparent 60%), var(--dark); color:#f4efe8; padding:38px 0 30px; }
-  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; }
-  h1 { font-family:var(--serif); font-weight:500; font-size:46px; margin:0; letter-spacing:.01em; }
-  h1 em { color:var(--gold-2); }
-  .sub { color:#b5a594; font-size:14px; margin-top:4px; }
-  .stats { display:flex; gap:30px; }
-  .stat b { display:block; font-family:var(--serif); font-size:32px; font-weight:500; color:var(--gold-2); max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .stat span { font-size:11px; color:#b5a594; text-transform:uppercase; letter-spacing:.12em; }
-
-  /* Tagesempfehlung */
-  .today { margin-top:26px; background:#ffffff0d; border:1px solid #ffffff1a; border-radius:18px; padding:14px 16px; display:none; align-items:center; gap:16px; }
-  .today.show { display:flex; }
-  .today .timg { width:58px; height:58px; border-radius:12px; background:#fff center/contain no-repeat; flex:none; }
-  .today .ttxt { flex:1; min-width:0; }
-  .today small { color:var(--gold-2); font-size:11px; letter-spacing:.14em; text-transform:uppercase; }
-  .today .tname { font-family:var(--serif); font-size:24px; }
-  .today .tsub { color:#b5a594; font-size:13px; }
-
-  .btn { border:0; border-radius:999px; padding:12px 22px; font-size:14px; font-weight:600; background:var(--gold); color:#fff; transition:.15s; white-space:nowrap; }
-  .btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
-  .btn.light { background:transparent; color:var(--ink); border:1px solid var(--line); }
-  .btn.ghost-dark { background:#ffffff14; color:#f4efe8; border:1px solid #ffffff26; }
-
-  /* ---------- Werkzeugleiste ---------- */
-  .tools { display:flex; gap:10px; margin:26px 0 18px; flex-wrap:wrap; align-items:center; }
-  .tools input, .tools select { border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:11px 18px; font-size:14px; font-family:inherit; color:var(--ink); outline:none; }
-  .tools input:focus { border-color:var(--gold); }
-  .tools input { flex:1; min-width:220px; }
-  .chips, .seg { display:flex; gap:6px; }
-  .chip { border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:8px 14px; font-size:13px; color:var(--mute); }
-  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-  .seg button { border:1px solid var(--line); background:var(--panel); width:40px; height:40px; border-radius:50%; color:var(--mute); font-size:16px; }
-  .seg button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-
-  /* ---------- Liste ---------- */
-  .list { display:flex; flex-direction:column; gap:10px; padding-bottom:30px; }
-  .row { background:var(--panel); border:1px solid var(--line); border-radius:18px; display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; padding:12px 16px 12px 12px; transition:.2s; }
-  .row:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
-  .thumb { width:76px; height:76px; border-radius:14px; background:#fff center/contain no-repeat; border:1px solid var(--line); cursor:pointer; }
-  .meta { min-width:0; cursor:pointer; }
-  .brand { font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:var(--mute); }
-  .pname { font-family:var(--serif); font-size:25px; font-weight:600; line-height:1.1; }
-  .dupe { font-size:13px; color:var(--mute); margin-top:2px; }
-  .dupe b { color:var(--gold); font-weight:600; }
-  .tags { display:flex; gap:5px; margin-top:6px; flex-wrap:wrap; }
-  .tag { font-size:11px; padding:2px 9px; border-radius:20px; font-weight:500; }
-  .Frühling { background:#e2efd9; color:#3f6430; } .Sommer { background:#fbedc0; color:#7a5a0b; }
-  .Herbst { background:#f3dcc6; color:#86471c; } .Winter { background:#dbe5f3; color:#2f4d78; } .Ganzjährig { background:#eee; color:#555; }
-
-  .counter { display:flex; align-items:center; gap:10px; }
-  .count { text-align:center; min-width:64px; }
-  .count b { font-family:var(--serif); font-size:32px; font-weight:600; line-height:1; display:block; }
-  .count span { font-size:11px; color:var(--mute); }
-  .round { width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:#fff; font-size:20px; color:var(--ink); display:grid; place-items:center; transition:.15s; }
-  .round:hover { border-color:var(--gold); color:var(--gold); }
-  .round.plus { background:var(--gold); border-color:var(--gold); color:#fff; }
-  .round.plus:hover { color:#fff; filter:brightness(1.1); transform:scale(1.06); }
-  .bump { animation:bump .35s; }
-  @keyframes bump { 40% { transform:scale(1.3); color:var(--gold); } }
-
-  .detail { grid-column:1/-1; border-top:1px dashed var(--line); padding:14px 4px 4px; display:none; gap:22px; grid-template-columns:210px 1fr; }
-  .row.open .detail { display:grid; animation:fade .2s; }
-  .detail img { width:210px; height:210px; object-fit:contain; background:#fff; border-radius:14px; border:1px solid var(--line); }
-  .pyr div { padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; display:flex; gap:12px; }
-  .pyr div:last-child { border:0; }
-  .pyr span { width:60px; flex:none; color:var(--mute); font-size:11px; text-transform:uppercase; letter-spacing:.12em; padding-top:3px; }
-  .dactions { margin-top:12px; display:flex; gap:14px; font-size:12px; color:var(--mute); align-items:center; flex-wrap:wrap; }
-  .link { background:none; border:0; color:var(--mute); text-decoration:underline; font-size:12px; padding:0; }
-  .link.danger { color:#b4532a; }
-
-  /* Rasteransicht */
-  .list.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; }
-  .list.grid .row { grid-template-columns:1fr; padding:0; overflow:hidden; gap:0; }
-  .list.grid .thumb { width:100%; height:230px; border-radius:0; border:0; border-bottom:1px solid var(--line); }
-  .list.grid .meta { padding:14px 16px 4px; }
-  .list.grid .counter { padding:8px 16px 16px; justify-content:space-between; }
-  .list.grid .detail { padding:12px 16px 16px; grid-template-columns:1fr; }
-  .list.grid .detail img { display:none; }
-
-  .empty { text-align:center; padding:70px 20px; color:var(--mute); }
-  .empty h3 { font-family:var(--serif); font-size:30px; font-weight:500; color:var(--ink); margin:0 0 8px; }
-  footer { text-align:center; padding:10px 0 50px; display:flex; gap:16px; justify-content:center; }
-
-  /* ---------- Eingabemaske ---------- */
-  .overlay { position:fixed; inset:0; background:#1f18138c; backdrop-filter:blur(8px); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; }
-  .overlay.show { display:flex; animation:fade .2s; }
-  @keyframes fade { from { opacity:0 } }
-  .modal { background:var(--panel); border-radius:26px; width:min(960px,100%); max-height:94vh; overflow:auto; display:grid; grid-template-columns:1.05fr 1fr; box-shadow:var(--shadow); animation:up .25s; }
-  @keyframes up { from { transform:translateY(16px) } }
-  .form { padding:34px 34px 28px; }
-  .form h2 { font-family:var(--serif); font-weight:500; font-size:34px; margin:0 0 4px; }
-  .lead { margin:0 0 18px; color:var(--mute); font-size:14px; }
-  .section { font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:var(--gold); font-weight:600; margin:18px 0 8px; }
-  .field { position:relative; margin-bottom:12px; }
-  .field input { width:100%; border:1px solid var(--line); border-radius:14px; padding:22px 14px 8px; font-size:15px; font-family:inherit; background:#fff; color:var(--ink); outline:none; transition:.15s; }
-  .field input:focus { border-color:var(--gold); box-shadow:0 0 0 4px var(--gold-soft); }
-  .field label { position:absolute; left:15px; top:15px; font-size:15px; color:var(--mute); pointer-events:none; transition:.15s; }
-  .field input:focus + label, .field input:not(:placeholder-shown) + label { top:7px; font-size:11px; letter-spacing:.04em; }
-  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-
-  /* Autovervollständigung */
-  .ac { position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--dark); border-radius:14px; box-shadow:var(--shadow); z-index:20; max-height:300px; overflow:auto; display:none; padding:6px; }
-  .ac.show { display:block; animation:fade .12s; }
-  .ac .opt { display:flex; gap:10px; align-items:center; padding:8px 10px; border-radius:10px; cursor:pointer; color:#f4efe8; }
-  .ac .opt.act, .ac .opt:hover { background:#ffffff14; }
-  .ac .oimg { width:36px; height:36px; border-radius:8px; background:#fff center/contain no-repeat; flex:none; }
-  .ac .otxt { min-width:0; }
-  .ac .ol { font-size:14px; font-weight:600; }
-  .ac .os { font-size:12px; color:#b5a594; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .ac .ohead { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-2); padding:6px 10px 4px; }
-  .ac mark { background:none; color:var(--gold-2); }
-
-  .stepper { display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:14px; padding:8px 10px; background:#fff; }
-  .stepper input { border:0; width:60px; text-align:center; font-family:var(--serif); font-size:28px; font-weight:600; outline:none; background:none; color:var(--ink); }
-  .stepper .lbl { flex:1; font-size:14px; color:var(--mute); }
-  #manualBox { display:none; } #manualBox.show { display:block; animation:fade .2s; }
-  .actions { display:flex; gap:10px; justify-content:flex-end; margin-top:22px; }
-
-  .preview { background:radial-gradient(500px 300px at 80% 0%, #3d2c1f 0%, transparent 70%), var(--dark); color:#f4efe8; padding:30px; display:flex; flex-direction:column; border-radius:0 26px 26px 0; }
-  .pimg { height:250px; border-radius:18px; background:#fff center/contain no-repeat; display:grid; place-items:center; color:var(--mute); font-size:13px; transition:background-image .2s; }
-  .picks { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:10px 0 4px; }
-  .picks button { aspect-ratio:1; border-radius:10px; border:2px solid transparent; background:#fff center/contain no-repeat; padding:0; transition:.15s; opacity:.75; }
-  .picks button:hover { opacity:1; }
-  .picks button.on { border-color:var(--gold-2); opacity:1; }
-  .pickhint { font-size:11px; color:#b5a594; margin-bottom:16px; min-height:14px; }
-  .pv-brand { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:#b5a594; }
-  .pv-name { font-family:var(--serif); font-size:36px; font-weight:500; line-height:1.1; min-height:40px; }
-  .pv-status { font-size:12px; margin:8px 0 12px; color:var(--gold-2); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .preview .pyr div { border-color:#3a2f27; }
-  .preview .pyr span { color:#b5a594; }
-
-  /* Toast */
-  .toast { position:fixed; left:50%; bottom:26px; transform:translate(-50%,30px); background:var(--dark); color:#f4efe8; padding:12px 20px; border-radius:999px; font-size:14px; opacity:0; transition:.25s; z-index:30; box-shadow:var(--shadow); pointer-events:none; }
-  .toast.show { opacity:1; transform:translate(-50%,0); }
-  .toast b { color:var(--gold-2); }
-
-  @media (max-width:760px) {
-    .modal { grid-template-columns:1fr; }
-    .preview { border-radius:0 0 26px 26px; order:-1; padding:20px; }
-    .pimg { height:170px; }
-    .row { grid-template-columns:60px 1fr; }
-    .thumb { width:60px; height:60px; }
-    .counter { grid-column:1/-1; justify-content:flex-end; }
-    .detail { grid-template-columns:1fr; }
-    .detail img { width:100%; }
-    .stats { gap:18px; }
-    h1 { font-size:36px; }
-    .form { padding:24px; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("parfum-theme") || "dark";</script>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>Meine <em>Duftsammlung</em></h1>
-        <div class="sub">Originale, deine Dupes und wie oft du sie trägst</div>
-      </div>
-      <div class="stats">
-        <div class="stat"><b id="sCount">0</b><span>Düfte</span></div>
-        <div class="stat"><b id="sWorn">0</b><span>Mal getragen</span></div>
-        <div class="stat"><b id="sFav">–</b><span>Favorit</span></div>
-      </div>
+
+<nav class="bar">
+  <div class="wrap bar-in">
+    <div class="logo"><span class="logo-mark"></span>Duftarchiv</div>
+    <div class="bar-actions">
+      <button class="icon-btn" id="syncBtn" title="Geräte synchronisieren"><span class="dot" id="syncDot"></span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></button>
+      <button class="icon-btn" id="themeBtn" title="Hell / Dunkel"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>
+      <button class="btn primary" id="openAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Hinzufügen<kbd>N</kbd></button>
     </div>
-    <div class="today" id="today">
-      <div class="timg" id="tImg"></div>
-      <div class="ttxt">
-        <small id="tLabel">Empfehlung für heute</small>
-        <div class="tname" id="tName"></div>
-        <div class="tsub" id="tSub"></div>
-      </div>
-      <button class="btn ghost-dark" id="tOther">Anderer</button>
-      <button class="btn" id="tWear">Heute tragen</button>
-    </div>
+  </div>
+</nav>
+
+<header class="wrap hero">
+  <h1>Deine <em>Sammlung</em></h1>
+  <div class="stats">
+    <div><b id="sCount">0</b><span>Düfte</span></div>
+    <div><b id="sWorn">0</b><span>Sprühmomente</span></div>
+    <div><b id="sFav">–</b><span>Favorit</span></div>
   </div>
 </header>
 
-<main class="wrap">
-  <div class="tools">
-    <input id="search" placeholder="Suche nach Dupe, Original, Marke oder Note …">
-    <div class="chips" id="seasonChips"></div>
-    <select id="sort">
-      <option value="new">Neueste zuerst</option>
-      <option value="worn">Am häufigsten getragen</option>
-      <option value="last">Zuletzt getragen</option>
-      <option value="az">A–Z</option>
-      <option value="brand">Nach Marke</option>
-    </select>
-    <div class="seg">
-      <button id="vList" class="on" title="Liste">☰</button>
-      <button id="vGrid" title="Raster">▦</button>
+<section class="wrap">
+  <div class="today" id="today">
+    <div class="today-img" id="tImg"></div>
+    <div class="today-txt">
+      <small id="tLabel">Heute</small>
+      <div class="today-name" id="tName"></div>
+      <div class="today-sub" id="tSub"></div>
     </div>
-    <button class="btn" id="openAdd">+ Duft hinzufügen</button>
+    <div class="today-act">
+      <button class="btn ghost" id="tOther">Anderer</button>
+      <button class="btn primary" id="tWear">Heute tragen</button>
+    </div>
   </div>
-  <div class="list" id="list"></div>
-</main>
-<footer>
-  <button class="link" id="exportBtn">Sammlung sichern (Export)</button>
-  <button class="link" id="importBtn">Sicherung laden (Import)</button>
+
+  <div class="tools">
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" placeholder="Suchen – Name, Marke, Note …"></div>
+    <div class="chips" id="seasonChips"></div>
+    <div class="tools-right">
+      <select id="sort">
+        <option value="new">Neueste</option>
+        <option value="worn">Meistgetragen</option>
+        <option value="last">Zuletzt getragen</option>
+        <option value="az">A–Z</option>
+        <option value="brand">Marke</option>
+      </select>
+      <div class="seg">
+        <button id="vGrid" title="Raster"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+        <button id="vList" title="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</section>
+
+<footer class="wrap foot">
+  <button class="link" id="exportBtn">Export</button>
+  <button class="link" id="importBtn">Import</button>
   <input type="file" id="importFile" accept="application/json" hidden>
 </footer>
 
-<div class="overlay" id="overlay">
-  <div class="modal">
-    <form class="form" id="f" autocomplete="off">
-      <h2 id="formTitle">Neuer Duft</h2>
-      <p class="lead">Marke wählen, Duft wählen – Noten, Jahreszeit und Bild kommen automatisch.</p>
-
-      <div class="section">Das Original</div>
-      <div class="field"><input id="brand" placeholder=" " required><label>Marke, z.B. Xerjoff</label><div class="ac" id="acBrand"></div></div>
-      <div class="field"><input id="orig" placeholder=" " required><label>Duft, z.B. Naxos</label><div class="ac" id="acOrig"></div></div>
-
-      <div class="section">Dein Dupe</div>
-      <div class="field"><input id="fake" placeholder=" " required><label>Name des Dupes, z.B. Eclat 970</label></div>
-
-      <div id="manualBox">
-        <div class="section">Duftnoten – unbekannter Duft (mit Komma getrennt)</div>
-        <div class="field"><input id="mTop" placeholder=" "><label>Kopfnote</label></div>
-        <div class="field"><input id="mHeart" placeholder=" "><label>Herznote</label></div>
-        <div class="field"><input id="mBase" placeholder=" "><label>Basisnote</label></div>
+<!-- Hinzufügen / Bearbeiten -->
+<div class="overlay" id="addOverlay">
+  <div class="sheet add" role="dialog" aria-modal="true">
+    <!-- Schritt 1: Suche -->
+    <div id="step1">
+      <div class="palette">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="Welcher Duft? z.B. Xerjoff Naxos" autocomplete="off" spellcheck="false">
+        <kbd>Esc</kbd>
       </div>
+      <div class="results" id="results"></div>
+    </div>
 
-      <div class="section">Schon getragen</div>
-      <div class="stepper">
-        <button type="button" class="round" data-step="-1">−</button>
-        <input id="worn" type="number" min="0" value="0">
-        <button type="button" class="round plus" data-step="1">+</button>
-        <span class="lbl">Mal aufgetragen</span>
+    <!-- Schritt 2: Details -->
+    <form id="step2" class="step2" autocomplete="off">
+      <div class="s2-media">
+        <div class="s2-img" id="pImg"></div>
+        <div class="picks" id="picks"></div>
+        <div class="hint" id="pickHint">Falsches Bild? Tipp das richtige an.</div>
       </div>
+      <div class="s2-body">
+        <button type="button" class="back" id="backBtn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Anderer Duft</button>
+        <div class="eyebrow" id="pBrand"></div>
+        <h2 id="pName"></h2>
+        <div class="pmeta" id="pMeta"></div>
+        <p class="pdesc" id="pDesc"></p>
+        <div class="pyr" id="pPyr"></div>
 
-      <div class="actions">
-        <button type="button" class="btn light" id="cancel">Abbrechen</button>
-        <button class="btn" id="submitBtn">Speichern</button>
+        <div id="manualBox" class="manual">
+          <div class="label">Duft</div>
+          <input id="mBrand" placeholder="Marke">
+          <input id="mName" placeholder="Name des Dufts">
+          <div class="label">Noten eintragen (mit Komma getrennt)</div>
+          <input id="mTop" placeholder="Kopfnote">
+          <input id="mHeart" placeholder="Herznote">
+          <input id="mBase" placeholder="Basisnote">
+        </div>
+
+        <div class="label">Was hast du?</div>
+        <div class="toggle" id="ownType">
+          <button type="button" data-v="dupe" class="on">Dupe</button>
+          <button type="button" data-v="original">Original</button>
+        </div>
+        <input id="fake" class="big-input" placeholder="Name des Dupes, z.B. Eclat 970 (optional)">
+
+        <div class="label">Schon getragen</div>
+        <div class="stepper">
+          <button type="button" data-step="-1">−</button>
+          <input id="worn" type="number" min="0" value="0">
+          <button type="button" data-step="1">+</button>
+        </div>
+
+        <input id="mImg" class="small-input" placeholder="Eigene Bild-URL (optional)">
+
+        <div class="s2-actions">
+          <button type="button" class="btn ghost" id="cancel">Abbrechen</button>
+          <button class="btn primary" id="submitBtn">Speichern</button>
+        </div>
       </div>
     </form>
-
-    <aside class="preview">
-      <div class="pimg" id="pImg">Vorschau</div>
-      <div class="picks" id="picks"></div>
-      <div class="pickhint" id="pickHint"></div>
-      <div class="pv-brand" id="pBrand">&nbsp;</div>
-      <div class="pv-name" id="pName"></div>
-      <div class="pv-status" id="pStatus">Wähle Marke und Duft …</div>
-      <div class="pyr" id="pPyr"></div>
-      <div class="field" style="margin-top:auto;padding-top:14px">
-        <input id="mImg" placeholder=" " style="background:#ffffff0d;border-color:#ffffff22;color:#f4efe8"><label style="top:29px">Oder eigene Bild-URL einfügen</label>
-      </div>
-    </aside>
   </div>
 </div>
+
+<!-- Detailansicht -->
+<div class="overlay" id="detailOverlay">
+  <aside class="drawer" id="drawer"></aside>
+</div>
+
+<!-- Sync -->
+<div class="overlay" id="syncOverlay">
+  <div class="sheet small">
+    <h3>Geräte synchronisieren</h3>
+    <p class="muted">Denk dir einen geheimen Code aus und gib ihn auf jedem Gerät ein. Alle Geräte mit demselben Code sehen dieselbe Sammlung.</p>
+    <input id="syncCode" class="big-input" placeholder="Dein Sync-Code (mind. 6 Zeichen)" autocomplete="off">
+    <div class="muted small" id="syncStatus"></div>
+    <div class="s2-actions">
+      <button class="btn ghost" id="syncOff">Trennen</button>
+      <button class="btn primary" id="syncOn">Verbinden</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="perfumes.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-const KEY = "parfum-db", IMG_KEY = "parfum-img-choice", VIEW_KEY = "parfum-view";
-const SEASONS = ["Frühling", "Sommer", "Herbst", "Winter"];
-
-// Speicher (fällt auf Arbeitsspeicher zurück, wenn localStorage gesperrt ist)
-const store = (() => { try { localStorage.setItem("_t", "1"); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => m[k] = v }; } })();
-let items = JSON.parse(store.getItem(KEY) || "[]").map(p => ({ worn: 0, lastWorn: null, ...p }));
-let imgChoice = JSON.parse(store.getItem(IMG_KEY) || "{}"); // gemerkte Bildwahl je Original
-const save = () => { store.setItem(KEY, JSON.stringify(items)); store.setItem(IMG_KEY, JSON.stringify(imgChoice)); };
-
-// ---------- Hilfsfunktionen ----------
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const nk = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
-const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
-const key = (b, n) => nk(b) + "|" + nk(n);
-const DB = new Map(PERFUME_LIST.map(p => [key(p.brand, p.name), p]));
-const BRANDS = [...new Set(PERFUME_LIST.map(p => p.brand))].sort((a, b) => a.localeCompare(b, "de"));
-const ALIAS = Object.fromEntries(Object.entries(BRAND_ALIASES).map(([k, v]) => [nk(k), v]));
-const resolveBrand = b => ALIAS[nk(b)] || BRANDS.find(x => nk(x) === nk(b)) || null;
-const lookup = (b, n) => DB.get(key(resolveBrand(b) || b, n));
-const bing = q => "https://tse1.mm.bing.net/th?q=" + encodeURIComponent(q) + "&w=400&h=400&c=7&rs=1";
-const imageQueries = (b, n) => [
-  `"${n}" ${b} eau de parfum`, `${b} ${n} perfume bottle`, `${b} ${n} fragrantica`,
-  `${b} ${n} parfum flakon`, `${b} ${n} 100ml`, `${n} ${b} cologne`,
-];
-const imageCandidates = (b, n) => imageQueries(b, n).map(bing);
-const defaultImage = (b, n) => imgChoice[key(b, n)] || imageCandidates(b, n)[0];
-const seasonNow = () => ["Winter","Winter","Frühling","Frühling","Frühling","Sommer","Sommer","Sommer","Herbst","Herbst","Herbst","Winter"][new Date().getMonth()];
-function guessSeasons(notes) {
-  const txt = notes.join(" ").toLowerCase();
-  const score = Object.entries(SEASON_HINTS).map(([s, ws]) => [s, ws.filter(w => txt.includes(w)).length]);
-  const max = Math.max(...score.map(x => x[1]));
-  return max === 0 ? ["Ganzjährig"] : score.filter(x => x[1] >= Math.max(1, max - 1)).map(x => x[0]);
-}
-const pyramid = p => `
-  <div><span>Kopf</span>${esc(p.top.join(", ")) || "–"}</div>
-  <div><span>Herz</span>${esc(p.heart.join(", ")) || "–"}</div>
-  <div><span>Basis</span>${esc(p.base.join(", ")) || "–"}</div>`;
-const tags = s => s.map(x => `<span class="tag ${esc(x)}">${esc(x)}</span>`).join("");
-const fmtDate = d => {
-  if (!d) return "noch nie";
-  const days = Math.floor((Date.now() - d) / 864e5);
-  return days === 0 ? "heute" : days === 1 ? "gestern" : days < 7 ? `vor ${days} Tagen` : new Date(d).toLocaleDateString("de-DE");
-};
-function mark(text, q) {
-  if (!q) return esc(text);
-  const i = text.toLowerCase().indexOf(q.toLowerCase());
-  return i < 0 ? esc(text) : esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
-}
-let toastT;
-function toast(html) { $("toast").innerHTML = html; $("toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 2200); }
-
-// ---------- Autovervollständigung ----------
-function autocomplete(input, box, getOptions, onPick) {
-  let opts = [], act = -1;
-  const show = () => {
-    opts = getOptions(input.value.trim());
-    act = opts.findIndex(o => !o.head);
-    draw();
-  };
-  const draw = () => {
-    if (!opts.length) { box.classList.remove("show"); return; }
-    box.innerHTML = opts.map((o, i) => o.head
-      ? `<div class="ohead">${esc(o.head)}</div>`
-      : `<div class="opt ${i === act ? "act" : ""}" data-i="${i}">
-          ${o.img ? `<div class="oimg" style="background-image:url('${esc(o.img)}')"></div>` : ""}
-          <div class="otxt"><div class="ol">${o.html}</div>${o.sub ? `<div class="os">${o.sub}</div>` : ""}</div>
-        </div>`).join("");
-    box.classList.add("show");
-    box.querySelector(".act")?.scrollIntoView({ block: "nearest" });
-  };
-  const pick = i => { const o = opts[i]; if (!o || o.head) return; onPick(o); box.classList.remove("show"); };
-  const move = d => { if (!opts.length) return; do { act = (act + d + opts.length) % opts.length; } while (opts[act].head); draw(); };
-  input.addEventListener("input", show);
-  input.addEventListener("focus", show);
-  input.addEventListener("blur", () => setTimeout(() => box.classList.remove("show"), 150));
-  input.addEventListener("keydown", e => {
-    if (!box.classList.contains("show")) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
-    else if (e.key === "Enter" && act >= 0) { e.preventDefault(); pick(act); }
-    else if (e.key === "Escape") { e.stopPropagation(); box.classList.remove("show"); }
-  });
-  box.addEventListener("mousedown", e => { const el = e.target.closest(".opt"); if (el) { e.preventDefault(); pick(+el.dataset.i); } });
-}
-
-autocomplete($("brand"), $("acBrand"), q => {
-  const own = [...new Set(items.map(p => p.brand))];
-  const all = [...new Set([...BRANDS, ...own])];
-  const aliasHit = ALIAS[nk(q)];
-  return all.filter(b => !q || nk(b).includes(nk(q)) || b === aliasHit).slice(0, 12).map(b => {
-    const n = PERFUME_LIST.filter(p => p.brand === b).length;
-    return { value: b, html: mark(b, q), sub: n ? `${n} Düfte in der Datenbank` : "aus deiner Sammlung" };
-  });
-}, o => { $("brand").value = o.value; updatePreview(); $("orig").focus(); });
-
-autocomplete($("orig"), $("acOrig"), q => {
-  const b = resolveBrand($("brand").value);
-  let pool = PERFUME_LIST.filter(p => (!b || p.brand === b) && (!q || nk(p.name).includes(nk(q))));
-  if (b && !pool.length && q) pool = PERFUME_LIST.filter(p => nk(p.name).includes(nk(q))); // Notfall: andere Marken
-  const res = [];
-  if (b && pool.length && pool[0].brand === b) res.push({ head: `${b} · ${pool.length} Düfte` });
-  pool.slice(0, 30).forEach(p => res.push({
-    value: p.name, brand: p.brand, html: mark(p.name, q),
-    sub: (b && p.brand === b ? "" : esc(p.brand) + " · ") + esc(p.seasons.join(", ")) + " · " + esc(p.top.slice(0, 3).join(", ")),
-    img: defaultImage(p.brand, p.name),
-  }));
-  return res;
-}, o => { $("orig").value = o.value; $("brand").value = o.brand; updatePreview(); $("fake").focus(); });
-
-$("brand").addEventListener("change", () => { const r = resolveBrand($("brand").value); if (r) $("brand").value = r; updatePreview(); });
-
-// ---------- Eingabemaske ----------
-let editId = null, chosenImg = null, lastPreviewKey = "";
-
-function currentDraft() {
-  const brandIn = $("brand").value.trim(), name = $("orig").value.trim();
-  const known = lookup(brandIn, name);
-  if (known) return { ...known, known: true };
-  const brand = resolveBrand(brandIn) || brandIn;
-  const top = split($("mTop").value), heart = split($("mHeart").value), base = split($("mBase").value);
-  return { brand, name, top, heart, base, seasons: guessSeasons([...top, ...heart, ...base]), known: false };
-}
-
-function updatePreview() {
-  const d = currentDraft(), has = d.brand && d.name, k = key(d.brand, d.name);
-  if (k !== lastPreviewKey) { chosenImg = has ? defaultImage(d.brand, d.name) : null; lastPreviewKey = k; }
-  const img = $("mImg").value.trim() || chosenImg;
-  $("pBrand").innerHTML = esc(d.brand) || "&nbsp;";
-  $("pName").textContent = d.name;
-  $("pImg").style.backgroundImage = img ? `url("${img}")` : "";
-  $("pImg").textContent = img ? "" : "Vorschau";
-  $("picks").innerHTML = has ? imageCandidates(d.brand, d.name).map(u =>
-    `<button type="button" data-u="${esc(u)}" class="${u === chosenImg && !$("mImg").value.trim() ? "on" : ""}" style="background-image:url('${esc(u)}')"></button>`).join("") : "";
-  $("pickHint").textContent = has ? "Falsches Bild? Tipp einfach das richtige an – wird für diesen Duft gemerkt." : "";
-  $("manualBox").classList.toggle("show", !!has && !d.known);
-  if (!has) { $("pStatus").textContent = "Wähle Marke und Duft …"; $("pPyr").innerHTML = ""; return; }
-  const anyNotes = d.top.length + d.heart.length + d.base.length;
-  $("pStatus").innerHTML = d.known
-    ? `✓ In der Datenbank gefunden ${tags(d.seasons)}`
-    : `Noch nicht in der Datenbank – trag die Noten ein ${anyNotes ? tags(d.seasons) : ""}`;
-  $("pPyr").innerHTML = pyramid(d);
-}
-["orig", "mTop", "mHeart", "mBase", "mImg"].forEach(id => $(id).addEventListener("input", updatePreview));
-$("brand").addEventListener("input", () => { if (!$("orig").value) return; updatePreview(); });
-$("picks").addEventListener("click", e => {
-  const u = e.target.dataset.u; if (!u) return;
-  chosenImg = u; $("mImg").value = ""; updatePreview();
-});
-
-document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => {
-  $("worn").value = Math.max(0, (+$("worn").value || 0) + +b.dataset.step);
-});
-
-function openForm(item) {
-  editId = item ? item.id : null;
-  $("f").reset(); lastPreviewKey = "";
-  $("formTitle").textContent = item ? "Duft bearbeiten" : "Neuer Duft";
-  $("submitBtn").textContent = item ? "Änderungen speichern" : "Speichern";
-  if (item) {
-    $("fake").value = item.fake; $("brand").value = item.brand; $("orig").value = item.name; $("worn").value = item.worn;
-    if (!lookup(item.brand, item.name)) { $("mTop").value = item.top.join(", "); $("mHeart").value = item.heart.join(", "); $("mBase").value = item.base.join(", "); }
-    updatePreview();
-    if (imageCandidates(item.brand, item.name).includes(item.img)) chosenImg = item.img; else $("mImg").value = item.img;
-  }
-  updatePreview();
-  $("overlay").classList.add("show");
-  setTimeout(() => (item ? $("fake") : $("brand")).focus(), 60);
-}
-const closeForm = () => $("overlay").classList.remove("show");
-$("openAdd").onclick = () => openForm();
-$("cancel").onclick = closeForm;
-$("overlay").addEventListener("mousedown", e => { if (e.target === $("overlay")) closeForm(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeForm(); });
-
-$("f").addEventListener("submit", e => {
-  e.preventDefault();
-  const d = currentDraft(); delete d.known;
-  const worn = Math.max(0, parseInt($("worn").value) || 0);
-  const custom = $("mImg").value.trim();
-  const img = custom || chosenImg || defaultImage(d.brand, d.name);
-  imgChoice[key(d.brand, d.name)] = img;
-  const data = { fake: $("fake").value.trim(), ...d, worn, img };
-  if (editId) {
-    const old = items.find(p => p.id === editId);
-    Object.assign(old, data, { lastWorn: worn > old.worn ? Date.now() : old.lastWorn });
-    toast(`<b>${esc(data.name)}</b> aktualisiert`);
-  } else {
-    items.unshift({ id: Date.now(), lastWorn: worn > 0 ? Date.now() : null, ...data });
-    toast(`<b>${esc(data.fake)}</b> zur Sammlung hinzugefügt`);
-  }
-  save(); closeForm(); render();
-});
-
-// ---------- Verzeichnis ----------
-let seasonFilter = null, view = store.getItem(VIEW_KEY) || "list", todaySkip = 0;
-const openRows = new Set();
-
-function wear(id, delta) {
-  const p = items.find(x => x.id === id);
-  if (delta < 0 && p.worn === 0) return;
-  p.worn += delta;
-  if (delta > 0) p.lastWorn = Date.now();
-  save(); render();
-  document.querySelector(`[data-count="${id}"]`)?.classList.add("bump");
-  if (delta > 0) toast(`<b>${esc(p.fake)}</b> · ${p.worn}× getragen`);
-}
-function del(id) {
-  const p = items.find(x => x.id === id);
-  if (confirm(`„${p.fake}“ (${p.brand} ${p.name}) wirklich löschen?`)) { items = items.filter(x => x.id !== id); save(); render(); toast("Gelöscht"); }
-}
-function toggle(id) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); render(); }
-
-function renderToday() {
-  const s = seasonNow();
-  const pool = items.filter(p => p.seasons.includes(s));
-  const cands = (pool.length ? pool : items).slice().sort((a, b) => (a.lastWorn || 0) - (b.lastWorn || 0));
-  if (!cands.length) { $("today").classList.remove("show"); return; }
-  const p = cands[todaySkip % cands.length];
-  $("today").classList.add("show");
-  $("tImg").style.backgroundImage = `url('${p.img}')`;
-  $("tLabel").textContent = `Empfehlung für heute · ${s}`;
-  $("tName").textContent = `${p.fake}`;
-  $("tSub").textContent = `${p.brand} ${p.name} · zuletzt ${fmtDate(p.lastWorn)}`;
-  $("tWear").onclick = () => wear(p.id, 1);
-  $("tOther").style.display = cands.length > 1 ? "" : "none";
-}
-$("tOther").onclick = () => { todaySkip++; renderToday(); };
-
-function render() {
-  const q = nk($("search").value);
-  const list = items.filter(p =>
-    (!q || nk([p.fake, p.name, p.brand, ...p.top, ...p.heart, ...p.base].join(" ")).includes(q)) &&
-    (!seasonFilter || p.seasons.includes(seasonFilter)));
-  const sorters = {
-    new: (a, b) => b.id - a.id,
-    worn: (a, b) => b.worn - a.worn,
-    last: (a, b) => (b.lastWorn || 0) - (a.lastWorn || 0),
-    az: (a, b) => a.name.localeCompare(b.name, "de"),
-    brand: (a, b) => a.brand.localeCompare(b.brand, "de") || a.name.localeCompare(b.name, "de"),
-  };
-  list.sort(sorters[$("sort").value]);
-
-  $("sCount").textContent = items.length;
-  $("sWorn").textContent = items.reduce((s, p) => s + p.worn, 0);
-  const fav = [...items].sort((a, b) => b.worn - a.worn)[0];
-  $("sFav").textContent = fav && fav.worn ? fav.fake : "–";
-  $("list").className = "list" + (view === "grid" ? " grid" : "");
-  $("vList").classList.toggle("on", view === "list");
-  $("vGrid").classList.toggle("on", view === "grid");
-  renderToday();
-
-  if (!items.length) {
-    $("list").className = "list";
-    $("list").innerHTML = `<div class="empty"><h3>Deine Sammlung ist noch leer</h3>Füge deinen ersten Duft hinzu – Noten und Bild kommen automatisch.<br><br><button class="btn" onclick="openForm()">+ Ersten Duft hinzufügen</button></div>`;
-    return;
-  }
-  $("list").innerHTML = list.map(p => `
-    <div class="row ${openRows.has(p.id) ? "open" : ""}">
-      <div class="thumb" style="background-image:url('${esc(p.img)}')" onclick="toggle(${p.id})"></div>
-      <div class="meta" onclick="toggle(${p.id})">
-        <div class="brand">${esc(p.brand)}</div>
-        <div class="pname">${esc(p.name)}</div>
-        <div class="dupe">Dein Dupe: <b>${esc(p.fake)}</b> · zuletzt ${fmtDate(p.lastWorn)}</div>
-        <div class="tags">${tags(p.seasons)}</div>
-      </div>
-      <div class="counter">
-        <button class="round" onclick="wear(${p.id},-1)" title="Einmal abziehen">−</button>
-        <div class="count" data-count="${p.id}"><b>${p.worn}</b><span>× getragen</span></div>
-        <button class="round plus" onclick="wear(${p.id},1)" title="Heute getragen">+</button>
-      </div>
-      <div class="detail">
-        <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">
-        <div>
-          <div class="pyr">${pyramid(p)}</div>
-          <div class="dactions">
-            <button class="link" onclick="openForm(items.find(x=>x.id===${p.id}))">Bearbeiten / Bild ändern</button>
-            <button class="link danger" onclick="del(${p.id})">Löschen</button>
-          </div>
-        </div>
-      </div>
-    </div>`).join("") || `<div class="empty">Keine Treffer.</div>`;
-}
-
-$("search").addEventListener("input", render);
-$("sort").addEventListener("change", render);
-$("vList").onclick = () => { view = "list"; store.setItem(VIEW_KEY, view); render(); };
-$("vGrid").onclick = () => { view = "grid"; store.setItem(VIEW_KEY, view); render(); };
-$("seasonChips").innerHTML = SEASONS.map(s => `<button class="chip" data-s="${s}">${s}</button>`).join("");
-$("seasonChips").onclick = e => {
-  const s = e.target.dataset.s; if (!s) return;
-  seasonFilter = seasonFilter === s ? null : s;
-  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.s === seasonFilter));
-  render();
-};
-
-// ---------- Export / Import ----------
-$("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ items, imgChoice }, null, 2)], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `duftsammlung-${new Date().toISOString().slice(0, 10)}.json` });
-  a.click(); URL.revokeObjectURL(a.href);
-};
-$("importBtn").onclick = () => $("importFile").click();
-$("importFile").onchange = async e => {
-  const file = e.target.files[0]; if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (!Array.isArray(data.items)) throw 0;
-    if (!confirm(`${data.items.length} Düfte laden? Deine aktuelle Sammlung wird ersetzt.`)) return;
-    items = data.items; imgChoice = data.imgChoice || {}; save(); render(); toast("Sicherung geladen");
-  } catch { alert("Diese Datei ist keine gültige Sicherung."); }
-  e.target.value = "";
-};
-
-render();
-</script>
+<script src="app.js"></script>
+<!-- Vercel Web Analytics + Speed Insights -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
 </body>
 </html>
