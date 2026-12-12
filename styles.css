@@ -193,7 +193,7 @@ select { height:40px; border-radius:12px; background:var(--surface); border:1px 
 .d-body h2 { font:400 48px/1 var(--serif); margin:4px 0 6px; letter-spacing:-.01em; }
 .d-dupe { color:var(--muted); margin-bottom:14px; } .d-dupe b { color:var(--accent); font-weight:500; }
 .d-count { display:flex; align-items:center; justify-content:space-between; padding:18px; border-radius:18px; background:var(--surface); border:1px solid var(--line); margin:20px 0 8px; }
-.d-count b { font:400 48px/1 var(--serif); }
+.d-count .d-num { font:400 48px/1 var(--serif); }
 .d-count small { display:block; color:var(--muted); font-size:12px; }
 .d-count .quick { padding:4px; } .d-count .quick button { width:40px; height:40px; } .d-count .quick svg { width:18px; height:18px; }
 .facts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }

@@ -39,7 +39,7 @@ function guessSeasons(notes) {
   const txt = notes.join(" ").toLowerCase();
   const score = Object.entries(SEASON_HINTS).map(([s, ws]) => [s, ws.filter(w => txt.includes(w)).length]);
   const max = Math.max(...score.map(x => x[1]));
-  return max === 0 ? ["Ganzjährig"] : score.filter(x => x[1] >= Math.max(1, max - 1)).map(x => x[0]);
+  return max === 0 ? ["Ganzjährig"] : score.filter(x => x[1] >= Math.max(1, max - 1)).map(x => x[0]).sort((a, b) => SEASONS.indexOf(a) - SEASONS.indexOf(b));
 }
 const pyramid = p => `
   <div><span>Kopf</span>${esc(p.top.join(", ")) || "–"}</div>
@@ -67,26 +67,31 @@ const openOv = id => { $(id).classList.add("show"); document.body.style.overflow
 const closeOv = id => { $(id).classList.remove("show"); if (!document.querySelector(".overlay.show")) document.body.style.overflow = ""; };
 document.querySelectorAll(".overlay").forEach(o => o.addEventListener("mousedown", e => { if (e.target === o) closeOv(o.id); }));
 
-// ---------- KI-Suche ----------
-const lookupCache = new Map();
-async function lookupOnline(params) {
-  const qs = new URLSearchParams(params).toString();
-  if (lookupCache.has(qs)) return lookupCache.get(qs);
-  const p = fetch("/api/lookup?" + qs).then(async r => {
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Online-Suche nicht verfügbar");
-    const d = await r.json();
-    if (!d.found) throw new Error("Duft nicht gefunden");
-    return d;
-  });
-  lookupCache.set(qs, p);
-  p.catch(() => lookupCache.delete(qs));
-  return p;
+// ---------- Duft-Datenbank (≈70.000 Düfte, /api/search) ----------
+const searchCache = new Map();
+let apiOnline = true;
+async function searchDb(q) {
+  const key = q.toLowerCase().trim();
+  if (searchCache.has(key)) return searchCache.get(key);
+  const r = await fetch("/api/search?q=" + encodeURIComponent(key));
+  if (!r.ok) throw new Error("Datenbank nicht erreichbar");
+  const d = await r.json();
+  searchCache.set(key, d);
+  return d;
+}
+const GENDER = { m: "Herren", w: "Damen", u: "Unisex" };
+function describe(d) {
+  const who = { m: "Herrenduft", w: "Damenduft", u: "Unisex-Duft" }[d.gender] || "Duft";
+  const parts = [`${who}${d.year ? ` aus dem Jahr ${d.year}` : ""}`];
+  if (d.perfumer) parts.push(`kreiert von ${d.perfumer}`);
+  if (d.votes) parts.push(`auf Fragrantica mit ${d.rating.toFixed(2).replace(".", ",")} von 5 bewertet (${d.votes.toLocaleString("de-DE")} Stimmen)`);
+  return parts.join(", ") + ".";
 }
 
 // =====================================================================
 //  Hinzufügen – Schritt 1: Suche
 // =====================================================================
-let results = [], act = 0, searching = false, searchErr = "";
+let results = [], act = 0, searching = false, searchErr = "", remote = null, remoteQ = "", searchT = null;
 
 function expandQuery(q) {
   return q.split(/\s+/).map(w => ALIAS[nk(w)] || w).join(" ");
@@ -104,53 +109,72 @@ function mark(text, q) {
   return out;
 }
 
+const STARTERS = ["Dior Sauvage", "Creed Aventus", "Xerjoff Naxos", "Joop! Homme", "Parfums de Marly Layton", "Tom Ford Tobacco Vanille"];
+
 function renderResults() {
   const q = $("q").value.trim();
-  const local = q ? localMatches(q).slice(0, 8) : PERFUME_LIST.slice().sort(() => .5 - Math.random()).slice(0, 6);
-  results = local.map(p => ({ type: "db", p }));
-  if (q.length >= 3) results.push({ type: "ai", q });
-  if (q.length >= 2) results.push({ type: "manual", q });
+  let found = [], total = 0, head = "";
+  if (!q) {
+    head = "Probier zum Beispiel";
+    results = STARTERS.map(s => ({ type: "suggest", q: s }));
+  } else {
+    if (apiOnline && remote && remoteQ === q) { found = remote.results; total = remote.total; }
+    else if (!apiOnline) { found = localMatches(q).slice(0, 10).map(p => ({ ...p, image: null, local: true })); total = found.length; }
+    results = found.map(p => ({ type: "db", p }));
+    if (q.length >= 2) results.push({ type: "manual", q });
+    head = total > found.length ? `${total.toLocaleString("de-DE")} Treffer · die beliebtesten` : found.length ? `${total} Treffer` : "";
+  }
   if (act >= results.length) act = 0;
-  if (q && !local.length && results.length) act = 0;
 
-  let html = "";
-  if (local.length) html += `<div class="res-head">${q ? "Gefunden" : "Beliebt"}</div>`;
+  let html = head ? `<div class="res-head">${head}</div>` : "";
   results.forEach((r, i) => {
-    if (r.type === "db") {
-      html += `<div class="res ${i === act ? "act" : ""}" data-i="${i}">
-        <div class="res-img" style="background-image:url('${esc(imgFor(r.p.brand, r.p.name))}')"></div>
-        <div class="res-txt"><div class="res-t">${mark(r.p.name, q)} <span class="muted">· ${mark(r.p.brand, q)}</span></div>
-        <div class="res-s">${r.p.seasons.map(s => SEASON_ICON[s]).join(" ")} &nbsp;${esc(r.p.top.slice(0, 3).join(", "))}</div></div><kbd>↵</kbd></div>`;
-    } else if (r.type === "ai") {
-      if (local.length) html += `<div class="res-head">Nicht dabei?</div>`;
-      html += searching
-        ? `<div class="loading"><div class="spinner"></div>Suche „${esc(q)}“ im Netz … das dauert ein paar Sekunden</div>`
-        : `<div class="res ${i === act ? "act" : ""}" data-i="${i}"><div class="res-ai">${I.spark}</div>
-           <div class="res-txt"><div class="res-t">„${esc(r.q)}“ online suchen</div><div class="res-s">${searchErr ? esc(searchErr) : "KI recherchiert Noten, Jahreszeit &amp; Bild – findet jeden Duft"}</div></div><kbd>↵</kbd></div>`;
+    const cls = `res ${i === act ? "act" : ""}`;
+    if (r.type === "suggest") {
+      html += `<div class="${cls}" data-i="${i}"><div class="res-ai">${I.spark}</div><div class="res-txt"><div class="res-t">${esc(r.q)}</div></div><kbd>↵</kbd></div>`;
+    } else if (r.type === "db") {
+      const p = r.p, notes = [...p.top, ...p.heart].slice(0, 3);
+      const sub = [p.year, GENDER[p.gender], (p.seasons || []).map(s => SEASON_ICON[s]).join(" "), notes.length ? notes.join(", ") : (p.accords || []).slice(0, 3).join(", ")].filter(Boolean).join(" · ");
+      html += `<div class="${cls}" data-i="${i}">
+        <div class="res-img" style="background-image:url('${esc(p.image || imgFor(p.brand, p.name))}')"></div>
+        <div class="res-txt"><div class="res-t">${mark(p.name, q)} <span class="muted">· ${mark(p.brand, q)}</span></div>
+        <div class="res-s">${esc(sub)}</div></div><kbd>↵</kbd></div>`;
     } else {
-      html += `<div class="res ${i === act ? "act" : ""}" data-i="${i}"><div class="res-ai">${I.pen}</div>
-        <div class="res-txt"><div class="res-t">Selbst eintragen</div><div class="res-s">Marke, Name und Noten manuell</div></div><kbd>↵</kbd></div>`;
+      if (found.length) html += `<div class="res-head">Nicht dabei?</div>`;
+      html += `<div class="${cls}" data-i="${i}"><div class="res-ai">${I.pen}</div>
+        <div class="res-txt"><div class="res-t">„${esc(r.q)}“ selbst eintragen</div><div class="res-s">Marke, Name und Noten manuell – z.B. für ganz neue Düfte</div></div><kbd>↵</kbd></div>`;
     }
   });
-  $("results").innerHTML = html || `<div class="res-empty">Tippe Marke oder Duft …</div>`;
+  if (q && searching && !found.length) html = `<div class="loading"><div class="spinner"></div>Suche in ${apiOnline ? "70.000 Düften" : "der Datenbank"} …</div>` + html;
+  $("results").innerHTML = html;
   $("results").querySelector(".act")?.scrollIntoView({ block: "nearest" });
 }
 
-async function chooseResult(i) {
-  const r = results[i]; if (!r || searching) return;
-  if (r.type === "db") { openStep2(draftFromDb(r.p)); enrich(r.p); }
-  else if (r.type === "manual") {
-    const words = expandQuery(r.q);
-    const brand = PERFUME_LIST.map(p => p.brand).find(b => nk(words).startsWith(nk(b))) || "";
-    openStep2({ brand, name: brand ? words.slice(brand.length).trim() : words, top: [], heart: [], base: [], seasons: [], manual: true });
-  } else {
-    searching = true; searchErr = ""; renderResults();
-    try { const d = await lookupOnline({ q: expandQuery(r.q) }); searching = false; openStep2(draftFromAi(d)); }
-    catch (e) { searching = false; searchErr = e.message + " – versuch „Selbst eintragen“"; renderResults(); }
-  }
+function runSearch() {
+  const q = $("q").value.trim();
+  clearTimeout(searchT);
+  if (!q || !apiOnline) { searching = false; renderResults(); return; }
+  searching = true; renderResults();
+  searchT = setTimeout(async () => {
+    try {
+      const d = await searchDb(q);
+      if ($("q").value.trim() !== q) return; // veraltete Antwort
+      remote = d; remoteQ = q;
+    } catch { apiOnline = false; }
+    searching = false; renderResults();
+  }, 140);
 }
 
-$("q").addEventListener("input", () => { act = 0; searchErr = ""; renderResults(); });
+function chooseResult(i) {
+  const r = results[i]; if (!r) return;
+  if (r.type === "suggest") { $("q").value = r.q; act = 0; runSearch(); return; }
+  if (r.type === "db") { openStep2(r.p.local ? draftFromLocal(r.p) : draftFromApi(r.p)); return; }
+  const words = expandQuery(r.q);
+  const known = remote?.results?.[0]?.brand;
+  const brand = [known, ...PERFUME_LIST.map(p => p.brand)].filter(Boolean).find(b => nk(words).startsWith(nk(b))) || "";
+  openStep2({ brand, name: brand ? words.slice(brand.length).trim() : words, top: [], heart: [], base: [], seasons: [], manual: true });
+}
+
+$("q").addEventListener("input", () => { act = 0; runSearch(); });
 $("q").addEventListener("keydown", e => {
   if (e.key === "ArrowDown") { e.preventDefault(); act = Math.min(act + 1, results.length - 1); renderResults(); }
   else if (e.key === "ArrowUp") { e.preventDefault(); act = Math.max(act - 1, 0); renderResults(); }
@@ -164,30 +188,24 @@ $("results").addEventListener("mousemove", e => { const el = e.target.closest(".
 // =====================================================================
 let draft = null, editId = null, chosenImg = null, ownType = "dupe";
 
-const draftFromDb = p => ({ ...p, manual: false });
-const draftFromAi = d => ({
-  brand: d.brand, name: d.name, top: d.top, heart: d.heart, base: d.base,
-  seasons: d.seasons.length ? d.seasons : guessSeasons([...d.top, ...d.heart, ...d.base]),
-  description: d.description, family: d.family, year: d.year, perfumer: d.perfumer, daytime: d.daytime,
-  fragrantica: d.image, manual: false,
-});
-
-// Datenbank-Düfte im Hintergrund mit Beschreibung + Fragrantica-Bild anreichern
-async function enrich(p) {
-  try {
-    const d = await lookupOnline({ brand: p.brand, name: p.name });
-    if (!draft || pkey(draft.brand, draft.name) !== pkey(p.brand, p.name)) return;
-    const rich = draftFromAi(d);
-    draft = { ...draft, ...rich, brand: p.brand, name: p.name };
-    if (!imgChoice[pkey(p.brand, p.name)] && rich.fragrantica) chosenImg = rich.fragrantica;
-    renderStep2();
-  } catch { /* offline – egal, Daten aus der Datenbank reichen */ }
-}
+const draftFromLocal = p => ({ ...p, manual: false, manualNotes: false });
+const draftFromApi = d => {
+  const hasNotes = d.top.length + d.heart.length + d.base.length > 0;
+  return {
+    brand: d.brand, name: d.name, top: d.top, heart: d.heart, base: d.base, accords: d.accords,
+    seasons: d.seasons, daytime: d.daytime, year: d.year, perfumer: d.perfumer, gender: d.gender,
+    family: (d.accords || []).slice(0, 3).join(", "), description: describe(d),
+    fragrantica: d.image, fragranticaId: d.id, manual: false, manualNotes: !hasNotes,
+  };
+};
 
 function currentDraft() {
-  if (!draft.manual) return draft;
+  if (!draft.manual && !draft.manualNotes) return draft;
   const top = split($("mTop").value), heart = split($("mHeart").value), base = split($("mBase").value);
-  return { ...draft, brand: $("mBrand").value.trim(), name: $("mName").value.trim(), top, heart, base, seasons: guessSeasons([...top, ...heart, ...base]) };
+  const out = { ...draft, top, heart, base };
+  if (!draft.manual && !(draft.seasons || []).length && top.length + heart.length + base.length) out.seasons = guessSeasons([...top, ...heart, ...base]);
+  if (draft.manual) Object.assign(out, { brand: $("mBrand").value.trim(), name: $("mName").value.trim(), seasons: guessSeasons([...top, ...heart, ...base]) });
+  return out;
 }
 
 function openStep2(d, item) {
@@ -197,10 +215,8 @@ function openStep2(d, item) {
   $("fake").value = item?.fake || "";
   $("worn").value = item?.worn ?? 0;
   $("mImg").value = "";
-  if (d.manual) {
-    $("mBrand").value = d.brand; $("mName").value = d.name;
-    $("mTop").value = d.top.join(", "); $("mHeart").value = d.heart.join(", "); $("mBase").value = d.base.join(", ");
-  }
+  $("mBrand").value = d.brand || ""; $("mName").value = d.name || "";
+  $("mTop").value = d.top.join(", "); $("mHeart").value = d.heart.join(", "); $("mBase").value = d.base.join(", ");
   $("step1").style.display = "none";
   $("step2").classList.add("show");
   document.querySelector(".sheet.add").classList.add("wide");
@@ -212,7 +228,9 @@ function openStep2(d, item) {
 
 function renderStep2() {
   const d = currentDraft();
-  $("manualBox").classList.toggle("show", !!draft.manual);
+  $("manualBox").classList.toggle("show", !!(draft.manual || draft.manualNotes));
+  $("mNameBox").style.display = draft.manual ? "" : "none";
+  $("mNotesLabel").textContent = draft.manual ? "Noten eintragen (mit Komma getrennt)" : "Einzelnoten sind für diesen Duft nicht hinterlegt – gern selbst ergänzen (optional)";
   $("pBrand").textContent = d.brand || "Marke";
   $("pName").textContent = d.name || "Neuer Duft";
   const meta = [...(d.seasons || [])].map(s => `<span class="tag">${SEASON_ICON[s] || ""} ${esc(s)}</span>`);
@@ -221,7 +239,7 @@ function renderStep2() {
   $("pMeta").innerHTML = meta.join("");
   $("pDesc").textContent = d.description || "";
   $("pPyr").innerHTML = pyramid(d);
-  $("pPyr").style.display = draft.manual && !(d.top.length + d.heart.length + d.base.length) ? "none" : "";
+  $("pPyr").style.display = (draft.manual || draft.manualNotes) && !(d.top.length + d.heart.length + d.base.length) ? "none" : "";
 
   const custom = $("mImg").value.trim();
   const img = custom || chosenImg;
@@ -253,6 +271,7 @@ $("step2").addEventListener("submit", e => {
   const data = {
     brand: d.brand, name: d.name, top: d.top, heart: d.heart, base: d.base, seasons: d.seasons,
     description: d.description || "", family: d.family || "", year: d.year || null, perfumer: d.perfumer || "", daytime: d.daytime || "",
+    accords: d.accords || [], gender: d.gender || "", fragranticaId: d.fragranticaId || null,
     fake: ownType === "dupe" ? $("fake").value.trim() : "", worn, img,
   };
   if (editId) {
@@ -281,7 +300,8 @@ function openEdit(id) {
   const p = items.find(x => x.id === id);
   closeOv("detailOverlay"); openOv("addOverlay");
   const known = p.top.length + p.heart.length + p.base.length > 0;
-  openStep2({ ...p, manual: !known }, p);
+  const fromDb = !!p.fragranticaId || DB.has(pkey(p.brand, p.name));
+  openStep2({ ...p, fragrantica: p.fragranticaId ? `https://fimgs.net/mdimg/perfume/375x500.${p.fragranticaId}.jpg` : null, manual: !known && !fromDb, manualNotes: !known && fromDb }, p);
 }
 $("openAdd").onclick = openAdd;
 
@@ -386,9 +406,10 @@ function render() {
 function openDetail(id) {
   const p = items.find(x => x.id === id); if (!p) return;
   const facts = [
-    ["Jahreszeit", p.seasons.map(s => SEASON_ICON[s] + " " + s).join(", ")],
+    p.seasons.length && ["Jahreszeit", p.seasons.map(s => SEASON_ICON[s] + " " + s).join(", ")],
+    p.accords?.length && ["Duftrichtung", p.accords.slice(0, 4).join(", ")],
     p.daytime && ["Tageszeit", p.daytime],
-    p.family && ["Duftfamilie", p.family],
+    !p.accords?.length && p.family && ["Duftfamilie", p.family],
     (p.year || p.perfumer) && ["Erschienen", [p.year, p.perfumer].filter(Boolean).join(" · ")],
   ].filter(Boolean);
   $("drawer").innerHTML = `
@@ -398,7 +419,7 @@ function openDetail(id) {
       <h2>${esc(p.name)}</h2>
       <div class="d-dupe">${p.fake ? `Dein Dupe: <b>${esc(p.fake)}</b>` : "Du hast das Original"}</div>
       ${p.description ? `<p class="pdesc">${esc(p.description)}</p>` : ""}
-      <div class="d-count"><div><b data-count="${p.id}">${p.worn}</b><small>× getragen · zuletzt ${ago(p.lastWorn)}</small></div>${quick(p)}</div>
+      <div class="d-count"><div><b class="d-num" data-count="${p.id}">${p.worn}</b><small>× getragen · zuletzt ${ago(p.lastWorn)}</small></div>${quick(p)}</div>
       <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span>${esc(v)}</div>`).join("")}</div>
       <div class="label">Duftpyramide</div>
       <div class="pyr" style="margin-top:0">${pyramid(p)}</div>

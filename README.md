@@ -1,8 +1,29 @@
-# Parfum-Datenbank
+# Duftarchiv – Parfum-Datenbank
 
-Einfache Web-App: Du trägst deinen Dupe (z.B. *Eclat 970*) plus Original und Marke ein (*Naxos*, *Xerjoff*) – die App zeigt Kopf-, Herz- und Basisnote, die passende Jahreszeit und ein Bild des Originals.
+Deine Parfum-Sammlung mit Originalen und Dupes. Live: **https://parfum-datenbank.vercel.app**
 
-- `index.html` öffnen (oder über GitHub Pages) – keine Installation nötig
-- Einträge werden lokal im Browser gespeichert (localStorage)
-- Bekannte Originale stehen in `perfumes.js` – dort einfach weitere ergänzen
-- Unbekannte Originale: Noten manuell eintragen, die Jahreszeit wird automatisch geschätzt
+- **~70.000 Düfte von 2.188 Marken** durchsuchbar (Fragrantica-Daten): Kopf-, Herz- und Basisnote (auf Deutsch), Duftrichtung, Jahreszeit, Tag/Nacht, Jahr, Parfümeur, Bewertung und Originalbild
+- Dupe-Name optional – oder als „Original“ markieren
+- Trage-Zähler, „zuletzt getragen“, Tagesempfehlung passend zur Jahreszeit
+- Dark/Light-Mode, Raster- und Listenansicht, Detailansicht
+- Sync zwischen Geräten über einen eigenen Sync-Code (Redis), Export/Import als JSON
+- Vercel Web Analytics + Speed Insights
+
+## Aufbau
+
+| Datei | Zweck |
+|---|---|
+| `index.html`, `styles.css`, `app.js` | Oberfläche |
+| `api/search.js` | Suche in `data/perfumes.json` |
+| `api/collection.js` | Sammlung speichern/laden (Sync) |
+| `scripts/build-db.mjs` | baut `data/perfumes.json` aus den Fragrantica-CSV-Dateien |
+| `scripts/de.mjs` | deutsche Übersetzungen der Noten und Duftrichtungen |
+| `perfumes.js` | kleine Offline-Liste als Rückfall, falls die API nicht erreichbar ist |
+
+## Datenbank neu bauen
+
+```bash
+node scripts/build-db.mjs <Ordner mit fra_perfumes.csv und fra_cleaned.csv>
+```
+
+Datenquelle: Fragrantica-Datensätze (fra_perfumes.csv, fra_cleaned.csv), u.a. auf GitHub/Kaggle veröffentlicht. Stand der Daten: ca. 2024 – ganz neue Düfte können fehlen und lassen sich in der App selbst eintragen.
