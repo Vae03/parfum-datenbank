@@ -6,8 +6,7 @@
 <meta name="theme-color" content="#0a0a0b">
 <title>Duftarchiv</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%23d9a86c'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%23d9a86c'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.dataset.theme = localStorage.getItem("parfum-theme") || "dark";</script>
 </head>
@@ -50,6 +49,7 @@
   <div class="tools">
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" placeholder="Suchen – Name, Marke, Note …"></div>
     <div class="chips" id="seasonChips"></div>
+    <button class="chip notes-btn" id="notesBtn" aria-expanded="false" aria-controls="notesPanel"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Noten<span id="notesCount"></span></button>
     <div class="tools-right">
       <select id="sort">
         <option value="new">Neueste</option>
@@ -65,6 +65,16 @@
     </div>
   </div>
 
+  <div class="notes-panel" id="notesPanel" hidden>
+    <div class="np-head">
+      <input id="noteSearch" placeholder="Note suchen, z.B. Zimt …" autocomplete="off">
+      <span class="np-hint">Es werden nur Düfte angezeigt, die <b>alle</b> angekreuzten Noten enthalten. „Tabak“ findet auch Tabakblatt.</span>
+      <button class="link" id="noteReset">Zurücksetzen</button>
+    </div>
+    <div class="np-list" id="noteList"></div>
+  </div>
+  <div class="note-tags" id="noteTags"></div>
+
   <div id="list"></div>
 </section>
 
@@ -72,6 +82,9 @@
   <button class="link" id="exportBtn">Export</button>
   <button class="link" id="importBtn">Import</button>
   <input type="file" id="importFile" accept="application/json" hidden>
+  <span class="foot-sep"></span>
+  <a class="link" href="/impressum">Impressum</a>
+  <a class="link" href="/datenschutz">Datenschutz</a>
 </footer>
 
 <!-- Hinzufügen / Bearbeiten -->
@@ -148,13 +161,14 @@
 <div class="overlay" id="syncOverlay">
   <div class="sheet small">
     <h3>Geräte synchronisieren</h3>
-    <p class="muted">Denk dir einen geheimen Code aus und gib ihn auf jedem Gerät ein. Alle Geräte mit demselben Code sehen dieselbe Sammlung.</p>
-    <input id="syncCode" class="big-input" placeholder="Dein Sync-Code (mind. 6 Zeichen)" autocomplete="off">
+    <p class="muted">Denk dir einen geheimen Code aus (oder lass einen erzeugen) und gib ihn auf jedem Gerät ein. Alle Geräte mit demselben Code sehen dieselbe Sammlung. Wer den Code kennt, kann die Sammlung sehen – also lang und geheim halten.</p>
+    <div class="sync-row"><input id="syncCode" class="big-input" placeholder="Dein Sync-Code (mind. 8 Zeichen)" autocomplete="off" spellcheck="false"><button class="btn ghost" id="syncGen" type="button">Erzeugen</button></div>
     <div class="muted small" id="syncStatus"></div>
     <div class="s2-actions">
       <button class="btn ghost" id="syncOff">Trennen</button>
       <button class="btn primary" id="syncOn">Verbinden</button>
     </div>
+    <p class="muted small sync-legal">Die Sammlung wird dann auf einem Server in Frankfurt gespeichert und nach 24 Monaten ohne Änderung automatisch gelöscht. <button class="link danger" id="syncDel" type="button">Online-Daten jetzt löschen</button> · <a class="link" href="/datenschutz#sync">Datenschutz</a></p>
   </div>
 </div>
 
@@ -163,8 +177,6 @@
 <script src="perfumes.js"></script>
 <script src="app.js"></script>
 <!-- Vercel Web Analytics + Speed Insights -->
-<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
-<script defer src="/_vercel/insights/script.js"></script>
-<script defer src="/_vercel/speed-insights/script.js"></script>
+<script src="/analytics.js" defer></script>
 </body>
 </html>

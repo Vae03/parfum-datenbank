@@ -32,6 +32,9 @@ const bingCandidates = (b, n) => [
   `"${n}" ${b} eau de parfum`, `${b} ${n} perfume bottle`, `${b} ${n} fragrantica`,
   `${b} ${n} parfum flakon`, `${b} ${n} 100ml`, `${n} ${b} cologne`,
 ].map(bing);
+// Bilder von Drittanbietern laufen über den eigenen Server (/api/img) – Datenschutz
+const PROXY_HOSTS = /^https:\/\/(fimgs\.net|tse\d\.mm\.bing\.net)\//;
+const px = u => u && PROXY_HOSTS.test(u) ? "/api/img?u=" + encodeURIComponent(u) : (u || "");
 const imgFor = (b, n, fragrantica) => imgChoice[pkey(b, n)] || fragrantica || bingCandidates(b, n)[0];
 const seasonNow = () => ["Winter","Winter","Frühling","Frühling","Frühling","Sommer","Sommer","Sommer","Herbst","Herbst","Herbst","Winter"][new Date().getMonth()];
 const display = p => p.fake || p.name;
@@ -135,7 +138,7 @@ function renderResults() {
       const p = r.p, notes = [...p.top, ...p.heart].slice(0, 3);
       const sub = [p.year, GENDER[p.gender], (p.seasons || []).map(s => SEASON_ICON[s]).join(" "), notes.length ? notes.join(", ") : (p.accords || []).slice(0, 3).join(", ")].filter(Boolean).join(" · ");
       html += `<div class="${cls}" data-i="${i}">
-        <div class="res-img" style="background-image:url('${esc(p.image || imgFor(p.brand, p.name))}')"></div>
+        <div class="res-img" style="background-image:url('${esc(px(p.image || imgFor(p.brand, p.name)))}')"></div>
         <div class="res-txt"><div class="res-t">${mark(p.name, q)} <span class="muted">· ${mark(p.brand, q)}</span></div>
         <div class="res-s">${esc(sub)}</div></div><kbd>↵</kbd></div>`;
     } else {
@@ -243,10 +246,10 @@ function renderStep2() {
 
   const custom = $("mImg").value.trim();
   const img = custom || chosenImg;
-  $("pImg").style.backgroundImage = img ? `url("${img}")` : "";
+  $("pImg").style.backgroundImage = img ? `url("${px(img)}")` : "";
   const cands = d.brand && d.name ? [...new Set([d.fragrantica, ...bingCandidates(d.brand, d.name)].filter(Boolean))] : [];
   if (chosenImg && !cands.includes(chosenImg)) cands.unshift(chosenImg);
-  $("picks").innerHTML = cands.slice(0, 7).map(u => `<button type="button" data-u="${esc(u)}" class="${u === img ? "on" : ""}" style="background-image:url('${esc(u)}')"></button>`).join("");
+  $("picks").innerHTML = cands.slice(0, 7).map(u => `<button type="button" data-u="${esc(u)}" class="${u === img ? "on" : ""}" style="background-image:url('${esc(px(u))}')"></button>`).join("");
   document.querySelectorAll("#ownType button").forEach(b => b.classList.toggle("on", b.dataset.v === ownType));
   $("fake").style.display = ownType === "dupe" ? "" : "none";
 }
@@ -308,6 +311,7 @@ $("openAdd").onclick = openAdd;
 // =====================================================================
 //  Sammlung
 // =====================================================================
+const noteFilter = new Map();   // nk(Note) -> Anzeigename
 let seasonFilter = null, view = store.getItem(VIEW_KEY) || "grid", todaySkip = 0;
 
 function wear(id, delta) {
@@ -339,7 +343,7 @@ function renderToday() {
   if (!cands.length) { $("today").classList.remove("show"); return; }
   const p = cands[todaySkip % cands.length];
   $("today").classList.add("show");
-  $("tImg").style.backgroundImage = `url('${p.img}')`;
+  $("tImg").style.backgroundImage = `url('${px(p.img)}')`;
   $("tLabel").textContent = `Empfehlung für heute · ${SEASON_ICON[s]} ${s}`;
   $("tName").textContent = display(p);
   $("tSub").textContent = `${p.brand} ${p.name} · zuletzt ${ago(p.lastWorn)}`;
@@ -348,11 +352,37 @@ function renderToday() {
 }
 $("tOther").onclick = () => { todaySkip++; renderToday(); };
 
+// ---------- Noten-Filter ----------
+const notesOf = p => new Set([...p.top, ...p.heart, ...p.base].map(nk).filter(Boolean));
+// „Tabak“ trifft auch „Tabakblatt“, „Weißer Moschus“ trifft „Moschus“ usw.
+const noteHit = (s, k) => { for (const n of s) if (n.includes(k)) return true; return false; };
+const hasAllNotes = (p, extra) => { const keys = [...noteFilter.keys(), ...(extra ? [extra] : [])]; if (!keys.length) return true; const s = notesOf(p); return keys.every(k => noteHit(s, k)); };
+function renderNotes(base) {
+  // base = Düfte nach Textsuche + Jahreszeit; Zähler = Treffer, wenn man diese Note zusätzlich ankreuzt
+  const names = new Map(), cnt = new Map();
+  items.forEach(p => [...p.top, ...p.heart, ...p.base].forEach(n => { const k = nk(n); if (k && !names.has(k)) names.set(k, n); }));
+  const matching = base.filter(p => hasAllNotes(p));
+  for (const k of names.keys()) cnt.set(k, matching.filter(p => noteHit(notesOf(p), k)).length);
+  const f = nk($("noteSearch").value);
+  const all = [...names.entries()]
+    .filter(([k, n]) => !f || k.includes(f))
+    .sort((x, y) => noteFilter.has(y[0]) - noteFilter.has(x[0]) || (cnt.get(y[0]) || 0) - (cnt.get(x[0]) || 0) || x[1].localeCompare(y[1], "de"));
+  $("noteList").innerHTML = all.length ? all.map(([k, n]) => {
+    const on = noteFilter.has(k), c = cnt.get(k) || 0;
+    return `<label class="np-item${on ? " on" : ""}${!on && !c ? " off" : ""}"><input type="checkbox" value="${esc(k)}" data-n="${esc(n)}"${on ? " checked" : ""}${!on && !c ? " disabled" : ""}><span>${esc(n)}</span><em>${c}</em></label>`;
+  }).join("") : `<div class="np-empty">${names.size ? "Keine Note gefunden." : "Noch keine Noten in deiner Sammlung."}</div>`;
+  $("notesCount").textContent = noteFilter.size ? " · " + noteFilter.size : "";
+  $("notesBtn").classList.toggle("on", noteFilter.size > 0);
+  $("noteTags").innerHTML = noteFilter.size ? [...noteFilter].map(([k, n]) => `<button class="note-tag" data-k="${esc(k)}" title="Filter entfernen">${esc(n)}<span aria-hidden="true">×</span></button>`).join("") + `<button class="link" data-clear>Alle entfernen</button>` : "";
+}
+
 function render() {
   const q = nk($("search").value);
-  const list = items.filter(p =>
+  const base = items.filter(p =>
     (!q || nk([p.fake, p.name, p.brand, ...p.top, ...p.heart, ...p.base].join(" ")).includes(q)) &&
     (!seasonFilter || p.seasons.includes(seasonFilter)));
+  const list = base.filter(p => hasAllNotes(p));
+  renderNotes(base);
   const sorters = {
     new: (a, b) => b.id - a.id, worn: (a, b) => b.worn - a.worn,
     last: (a, b) => (b.lastWorn || 0) - (a.lastWorn || 0),
@@ -374,14 +404,14 @@ function render() {
     $("list").innerHTML = `<div class="empty"><h3>Noch ganz leer.</h3>Füge deinen ersten Duft hinzu – Noten, Jahreszeit und Bild kommen automatisch.<br><button class="btn primary" onclick="openAdd()">${I.plus}Ersten Duft hinzufügen</button></div>`;
     return;
   }
-  if (!list.length) { $("list").className = ""; $("list").innerHTML = `<div class="empty">Keine Treffer.</div>`; return; }
+  if (!list.length) { $("list").className = ""; $("list").innerHTML = `<div class="empty">${noteFilter.size ? `Kein Duft enthält ${[...noteFilter.values()].map(esc).join(" + ")}.` : "Keine Treffer."}</div>`; return; }
 
   if (view === "grid") {
     $("list").className = "grid";
     $("list").innerHTML = list.map((p, i) => `
       <article class="card" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="openDetail(${p.id})">
         <span class="badge ${p.fake ? "" : "orig"}">${p.fake ? "Dupe" : "Original"}</span>
-        <div class="card-img" style="background-image:url('${esc(p.img)}')"></div>
+        <div class="card-img" style="background-image:url('${esc(px(p.img))}')"></div>
         <div class="card-body">
           <div class="brand">${esc(p.brand)}</div>
           <div class="name">${esc(p.name)}</div>
@@ -393,7 +423,7 @@ function render() {
     $("list").className = "rows";
     $("list").innerHTML = list.map((p, i) => `
       <div class="row" style="animation-delay:${Math.min(i, 15) * 20}ms" onclick="openDetail(${p.id})">
-        <div class="row-img" style="background-image:url('${esc(p.img)}')"></div>
+        <div class="row-img" style="background-image:url('${esc(px(p.img))}')"></div>
         <div><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div></div>
         <div class="dupe col-dupe">${dupeLine(p)}</div>
         <div class="last">${ago(p.lastWorn)}</div>
@@ -413,7 +443,7 @@ function openDetail(id) {
     (p.year || p.perfumer) && ["Erschienen", [p.year, p.perfumer].filter(Boolean).join(" · ")],
   ].filter(Boolean);
   $("drawer").innerHTML = `
-    <div class="d-img" style="background-image:url('${esc(p.img)}')"><button class="d-close" onclick="closeOv('detailOverlay')">${I.close}</button></div>
+    <div class="d-img" style="background-image:url('${esc(px(p.img))}')"><button class="d-close" onclick="closeOv('detailOverlay')">${I.close}</button></div>
     <div class="d-body">
       <div class="eyebrow">${esc(p.brand)}</div>
       <h2>${esc(p.name)}</h2>
@@ -433,6 +463,20 @@ function openDetail(id) {
 
 // ---------- Werkzeuge ----------
 $("search").addEventListener("input", render);
+$("notesBtn").onclick = () => {
+  const open = $("notesPanel").hidden; $("notesPanel").hidden = !open; $("notesBtn").setAttribute("aria-expanded", open);
+  if (open) $("noteSearch").focus();
+};
+$("noteSearch").addEventListener("input", render);
+$("noteList").addEventListener("change", e => {
+  const cb = e.target; if (cb.type !== "checkbox") return;
+  cb.checked ? noteFilter.set(cb.value, cb.dataset.n) : noteFilter.delete(cb.value); render();
+});
+$("noteReset").onclick = () => { noteFilter.clear(); $("noteSearch").value = ""; render(); };
+$("noteTags").onclick = e => {
+  if (e.target.closest("[data-clear]")) { noteFilter.clear(); return render(); }
+  const t = e.target.closest(".note-tag"); if (t) { noteFilter.delete(t.dataset.k); render(); }
+};
 $("sort").addEventListener("change", render);
 $("vGrid").onclick = () => { view = "grid"; store.setItem(VIEW_KEY, view); render(); };
 $("vList").onclick = () => { view = "list"; store.setItem(VIEW_KEY, view); render(); };
@@ -511,12 +555,28 @@ $("syncBtn").onclick = () => {
 };
 $("syncOn").onclick = async () => {
   const code = $("syncCode").value.trim();
-  if (code.length < 6) { $("syncStatus").textContent = "Der Code braucht mindestens 6 Zeichen."; return; }
+  if (code.length < 8) { $("syncStatus").textContent = "Der Code braucht mindestens 8 Zeichen."; return; }
   syncCode = code; $("syncStatus").textContent = "Verbinde …";
   try { await pull(); store.setItem(SYNC_KEY, code); $("syncStatus").textContent = "Verbunden!"; setTimeout(() => closeOv("syncOverlay"), 600); }
   catch (e) { syncCode = ""; setDot("err"); $("syncStatus").textContent = e.message; }
 };
 $("syncOff").onclick = () => { syncCode = ""; store.removeItem(SYNC_KEY); setDot(""); closeOv("syncOverlay"); toast("Sync getrennt"); };
+$("syncGen").onclick = () => {
+  const abc = "abcdefghjkmnpqrstuvwxyz23456789", r = crypto.getRandomValues(new Uint32Array(16));
+  $("syncCode").value = [...r].map(x => abc[x % abc.length]).join("").replace(/(.{4})(?!$)/g, "$1-");
+  $("syncStatus").textContent = "Code notieren und auf den anderen Geräten genauso eingeben.";
+};
+$("syncDel").onclick = async () => {
+  const code = $("syncCode").value.trim() || syncCode;
+  if (code.length < 8) { $("syncStatus").textContent = "Gib zuerst den Sync-Code ein, dessen Daten gelöscht werden sollen."; return; }
+  if (!confirm("Die online gespeicherte Sammlung zu diesem Code endgültig löschen? Die Sammlung auf diesem Gerät bleibt erhalten.")) return;
+  try {
+    const r = await fetch("/api/collection", { method: "DELETE", headers: { "x-sync-code": code } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Fehler " + r.status);
+    if (code === syncCode) { syncCode = ""; store.removeItem(SYNC_KEY); setDot(""); }
+    $("syncStatus").textContent = "Online-Daten gelöscht. Sync ist getrennt.";
+  } catch (e) { $("syncStatus").textContent = e.message; }
+};
 $("syncCode").addEventListener("keydown", e => { if (e.key === "Enter") $("syncOn").click(); });
 
 // ---------- Start ----------
