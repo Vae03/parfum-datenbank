@@ -5,7 +5,7 @@ Deine Parfum-Sammlung mit Originalen und Dupes. Live: **https://parfum-datenbank
 - **~70.000 Düfte von 2.188 Marken** durchsuchbar (Fragrantica-Daten): Kopf-, Herz- und Basisnote (auf Deutsch), Duftrichtung, Jahreszeit, Tag/Nacht, Jahr, Parfümeur, Bewertung und Originalbild
 - Dupe-Name optional – oder als „Original“ markieren
 - Trage-Zähler, „zuletzt getragen“, Tagesempfehlung passend zur Jahreszeit
-- Dark/Light-Mode, Raster- und Listenansicht, Detailansicht
+- Apple-Stil, hell und dunkel nach Systemeinstellung, Raster- und Listenansicht, Detailansicht
 - Sync zwischen Geräten über einen eigenen Sync-Code (Redis), Export/Import als JSON
 - Vercel Web Analytics + Speed Insights
 

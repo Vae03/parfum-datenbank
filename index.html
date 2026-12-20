@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Duftarchiv</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%23d9a86c'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%23d9a86c'/></svg>">
-<link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%230071ec'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%230071ec'/></svg>">
 <link rel="stylesheet" href="styles.css">
-<script>document.documentElement.dataset.theme = localStorage.getItem("parfum-theme") || "dark";</script>
+<script>try { const t = localStorage.getItem("parfum-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
 
@@ -16,19 +16,19 @@
   <div class="wrap bar-in">
     <div class="logo"><span class="logo-mark"></span>Duftarchiv</div>
     <div class="bar-actions">
-      <button class="icon-btn" id="syncBtn" title="Geräte synchronisieren"><span class="dot" id="syncDot"></span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></button>
-      <button class="icon-btn" id="themeBtn" title="Hell / Dunkel"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>
+      <button class="icon-btn" id="syncBtn" aria-label="Geräte synchronisieren" title="Geräte synchronisieren"><span class="dot" id="syncDot"></span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></button>
+      <button class="icon-btn" id="themeBtn" aria-label="Hell oder dunkel" title="Hell oder dunkel"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>
       <button class="btn primary" id="openAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Hinzufügen<kbd>N</kbd></button>
     </div>
   </div>
 </nav>
 
 <header class="wrap hero">
-  <h1>Deine <em>Sammlung</em></h1>
+  <h1>Deine Sammlung</h1>
   <div class="stats">
-    <div><b id="sCount">0</b><span>Düfte</span></div>
-    <div><b id="sWorn">0</b><span>Sprühmomente</span></div>
-    <div><b id="sFav">–</b><span>Favorit</span></div>
+    <span><b id="sCount">0</b> Düfte</span>
+    <span><b id="sWorn">0</b>-mal getragen</span>
+    <span id="sFavBox">Favorit: <b id="sFav"></b></span>
   </div>
 </header>
 
@@ -39,19 +39,19 @@
       <small id="tLabel">Heute</small>
       <div class="today-name" id="tName"></div>
       <div class="today-sub" id="tSub"></div>
-    </div>
-    <div class="today-act">
-      <button class="btn ghost" id="tOther">Anderer</button>
-      <button class="btn primary" id="tWear">Heute tragen</button>
+      <div class="today-act">
+        <button class="btn primary" id="tWear">Heute tragen</button>
+        <button class="btn ghost" id="tOther">Anderer Duft</button>
+      </div>
     </div>
   </div>
 
   <div class="tools">
-    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" placeholder="Suchen – Name, Marke, Note …"></div>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" type="search" aria-label="Sammlung durchsuchen" placeholder="Name, Marke oder Note"></div>
     <div class="chips" id="seasonChips"></div>
     <button class="chip notes-btn" id="notesBtn" aria-expanded="false" aria-controls="notesPanel"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Noten<span id="notesCount"></span></button>
     <div class="tools-right">
-      <select id="sort">
+      <select id="sort" aria-label="Sortierung">
         <option value="new">Neueste</option>
         <option value="worn">Meistgetragen</option>
         <option value="last">Zuletzt getragen</option>
@@ -59,15 +59,15 @@
         <option value="brand">Marke</option>
       </select>
       <div class="seg">
-        <button id="vGrid" title="Raster"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
-        <button id="vList" title="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <button id="vGrid" aria-label="Raster" title="Raster"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+        <button id="vList" aria-label="Liste" title="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       </div>
     </div>
   </div>
 
   <div class="notes-panel" id="notesPanel" hidden>
     <div class="np-head">
-      <input id="noteSearch" placeholder="Note suchen, z.B. Zimt …" autocomplete="off">
+      <input id="noteSearch" aria-label="Note suchen" placeholder="Note suchen, z. B. Zimt" autocomplete="off">
       <span class="np-hint">Es werden nur Düfte angezeigt, die <b>alle</b> angekreuzten Noten enthalten. „Tabak“ findet auch Tabakblatt.</span>
       <button class="link" id="noteReset">Zurücksetzen</button>
     </div>
@@ -89,13 +89,13 @@
 
 <!-- Hinzufügen / Bearbeiten -->
 <div class="overlay" id="addOverlay">
-  <div class="sheet add" role="dialog" aria-modal="true">
+  <div class="sheet add" role="dialog" aria-modal="true" aria-label="Duft hinzufügen oder bearbeiten">
     <!-- Schritt 1: Suche -->
     <div id="step1">
       <div class="palette">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" placeholder="Welcher Duft? z.B. Xerjoff Naxos" autocomplete="off" spellcheck="false">
-        <kbd>Esc</kbd>
+        <input id="q" aria-label="Duft suchen" placeholder="Marke oder Duft suchen" autocomplete="off" spellcheck="false">
+        <button type="button" id="qCancel">Abbrechen</button>
       </div>
       <div class="results" id="results"></div>
     </div>
@@ -118,13 +118,13 @@
         <div id="manualBox" class="manual">
           <div id="mNameBox">
             <div class="label">Duft</div>
-            <input id="mBrand" placeholder="Marke">
-            <input id="mName" placeholder="Name des Dufts">
+            <input id="mBrand" aria-label="Marke" placeholder="Marke">
+            <input id="mName" aria-label="Name des Dufts" placeholder="Name des Dufts">
           </div>
           <div class="label" id="mNotesLabel">Noten eintragen (mit Komma getrennt)</div>
-          <input id="mTop" placeholder="Kopfnote">
-          <input id="mHeart" placeholder="Herznote">
-          <input id="mBase" placeholder="Basisnote">
+          <input id="mTop" aria-label="Kopfnote" placeholder="Kopfnote">
+          <input id="mHeart" aria-label="Herznote" placeholder="Herznote">
+          <input id="mBase" aria-label="Basisnote" placeholder="Basisnote">
         </div>
 
         <div class="label">Was hast du?</div>
@@ -132,16 +132,16 @@
           <button type="button" data-v="dupe" class="on">Dupe</button>
           <button type="button" data-v="original">Original</button>
         </div>
-        <input id="fake" class="big-input" placeholder="Name des Dupes, z.B. Eclat 970 (optional)">
+        <input id="fake" class="big-input" aria-label="Name des Dupes, optional" placeholder="Name des Dupes (optional)">
 
         <div class="label">Schon getragen</div>
         <div class="stepper">
-          <button type="button" data-step="-1">−</button>
-          <input id="worn" type="number" min="0" value="0">
-          <button type="button" data-step="1">+</button>
+          <button type="button" data-step="-1" aria-label="Einmal weniger">−</button>
+          <input id="worn" aria-label="Schon getragen" type="number" min="0" value="0">
+          <button type="button" data-step="1" aria-label="Einmal mehr">+</button>
         </div>
 
-        <input id="mImg" class="small-input" placeholder="Eigene Bild-URL (optional)">
+        <input id="mImg" aria-label="Eigene Bild-URL, optional" class="small-input" placeholder="Eigene Bild-URL (optional)">
 
         <div class="s2-actions">
           <button type="button" class="btn ghost" id="cancel">Abbrechen</button>
@@ -154,15 +154,15 @@
 
 <!-- Detailansicht -->
 <div class="overlay" id="detailOverlay">
-  <aside class="drawer" id="drawer"></aside>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Duftdetails" tabindex="-1"></aside>
 </div>
 
 <!-- Sync -->
 <div class="overlay" id="syncOverlay">
-  <div class="sheet small">
-    <h3>Geräte synchronisieren</h3>
+  <div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <h3 id="syncTitle">Geräte synchronisieren</h3>
     <p class="muted">Denk dir einen geheimen Code aus (oder lass einen erzeugen) und gib ihn auf jedem Gerät ein. Alle Geräte mit demselben Code sehen dieselbe Sammlung. Wer den Code kennt, kann die Sammlung sehen – also lang und geheim halten.</p>
-    <div class="sync-row"><input id="syncCode" class="big-input" placeholder="Dein Sync-Code (mind. 8 Zeichen)" autocomplete="off" spellcheck="false"><button class="btn ghost" id="syncGen" type="button">Erzeugen</button></div>
+    <div class="sync-row"><input id="syncCode" aria-label="Sync-Code" class="big-input" placeholder="Dein Sync-Code (mind. 8 Zeichen)" autocomplete="off" spellcheck="false"><button class="btn ghost" id="syncGen" type="button">Erzeugen</button></div>
     <div class="muted small" id="syncStatus"></div>
     <div class="s2-actions">
       <button class="btn ghost" id="syncOff">Trennen</button>
@@ -172,7 +172,7 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="perfumes.js"></script>
 <script src="app.js"></script>

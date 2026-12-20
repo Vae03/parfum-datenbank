@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Datenschutzerklärung · Duftarchiv</title>
 <meta name="description" content="Datenschutzerklärung des Duftarchivs">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0a0b">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%23d9a86c'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%23d9a86c'/></svg>">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%230071ec'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%230071ec'/></svg>">
 <link rel="stylesheet" href="/styles.css">
-<script>document.documentElement.dataset.theme = localStorage.getItem("parfum-theme") || "dark";</script>
+<script>try { const t = localStorage.getItem("parfum-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
 <nav class="bar"><div class="wrap bar-in"><a class="logo" href="/"><span class="logo-mark"></span>Duftarchiv</a><a class="btn ghost" href="/">← Zur Sammlung</a></div></nav>

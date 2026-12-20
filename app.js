@@ -34,7 +34,8 @@ const bingCandidates = (b, n) => [
 ].map(bing);
 // Bilder von Drittanbietern laufen über den eigenen Server (/api/img) – Datenschutz
 const PROXY_HOSTS = /^https:\/\/(fimgs\.net|tse\d\.mm\.bing\.net)\//;
-const px = u => u && PROXY_HOSTS.test(u) ? "/api/img?u=" + encodeURIComponent(u) : (u || "");
+// ' muss kodiert sein, sonst endet url('…') bei Namen wie Terre d'Hermès zu früh
+const px = u => (u && PROXY_HOSTS.test(u) ? "/api/img?u=" + encodeURIComponent(u) : (u || "")).replace(/'/g, "%27");
 const imgFor = (b, n, fragrantica) => imgChoice[pkey(b, n)] || fragrantica || bingCandidates(b, n)[0];
 const seasonNow = () => ["Winter","Winter","Frühling","Frühling","Frühling","Sommer","Sommer","Sommer","Herbst","Herbst","Herbst","Winter"][new Date().getMonth()];
 const display = p => p.fake || p.name;
@@ -59,7 +60,6 @@ const I = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  spark: '<svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
   empty: '<svg viewBox="0 0 24 24"><path d="M9 3h6v3H9zM7 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M5 17h14" stroke-dasharray="2 2"/></svg>',
   refill: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
@@ -80,8 +80,9 @@ function toast(text, action) {
 }
 
 // ---------- Overlays ----------
-const openOv = id => { $(id).classList.add("show"); document.body.style.overflow = "hidden"; };
-const closeOv = id => { $(id).classList.remove("show"); if (!document.querySelector(".overlay.show")) document.body.style.overflow = ""; };
+let lastFocus = null;
+const openOv = id => { if (!document.querySelector(".overlay.show")) { lastFocus = document.activeElement; document.body.style.paddingRight = innerWidth - document.documentElement.clientWidth + "px"; } $(id).classList.add("show"); document.body.style.overflow = "hidden"; };
+const closeOv = id => { $(id).classList.remove("show"); if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true }); if (!document.querySelector(".overlay.show")) document.body.style.overflow = document.body.style.paddingRight = ""; };
 document.querySelectorAll(".overlay").forEach(o => o.addEventListener("mousedown", e => { if (e.target === o) closeOv(o.id); }));
 
 // ---------- Duft-Datenbank (≈70.000 Düfte, /api/search) ----------
@@ -126,14 +127,16 @@ function mark(text, q) {
   return out;
 }
 
-const STARTERS = ["Dior Sauvage", "Creed Aventus", "Xerjoff Naxos", "Joop! Homme", "Parfums de Marly Layton", "Tom Ford Tobacco Vanille"];
+// Suchbegriff + Fragrantica-ID (für das Bild)
+const STARTERS = [["Dior Sauvage", 31861], ["Creed Aventus", 9828], ["Xerjoff Naxos", 30529], ["Joop! Homme", 1251], ["Parfums de Marly Layton", 39314], ["Tom Ford Tobacco Vanille", 1825]];
 
 function renderResults() {
   const q = $("q").value.trim();
   let found = [], total = 0, head = "";
   if (!q) {
-    head = "Probier zum Beispiel";
-    results = STARTERS.map(s => ({ type: "suggest", q: s }));
+    // Was schon in der Sammlung steht, nicht noch einmal vorschlagen
+    results = STARTERS.filter(([, id]) => !items.some(p => p.fragranticaId === id)).map(([q, id]) => ({ type: "suggest", q, img: `https://fimgs.net/mdimg/perfume/375x500.${id}.jpg` }));
+    head = results.length ? "Beliebte Düfte zum Hinzufügen" : "";
   } else {
     if (apiOnline && remote && remoteQ === q) { found = remote.results; total = remote.total; }
     else if (!apiOnline) { found = localMatches(q).slice(0, 10).map(p => ({ ...p, image: null, local: true })); total = found.length; }
@@ -147,7 +150,7 @@ function renderResults() {
   results.forEach((r, i) => {
     const cls = `res ${i === act ? "act" : ""}`;
     if (r.type === "suggest") {
-      html += `<div class="${cls}" data-i="${i}"><div class="res-ai">${I.spark}</div><div class="res-txt"><div class="res-t">${esc(r.q)}</div></div><kbd>↵</kbd></div>`;
+      html += `<div class="${cls}" data-i="${i}"><div class="res-img" style="background-image:url('${esc(px(r.img))}')"></div><div class="res-txt"><div class="res-t">${esc(r.q)}</div></div><kbd>↵</kbd></div>`;
     } else if (r.type === "db") {
       const p = r.p, notes = [...p.top, ...p.heart].slice(0, 3);
       const sub = [p.year, GENDER[p.gender], (p.seasons || []).map(s => SEASON_ICON[s]).join(" "), notes.length ? notes.join(", ") : (p.accords || []).slice(0, 3).join(", ")].filter(Boolean).join(" · ");
@@ -263,7 +266,7 @@ function renderStep2() {
   $("pImg").style.backgroundImage = img ? `url("${px(img)}")` : "";
   const cands = d.brand && d.name ? [...new Set([d.fragrantica, ...bingCandidates(d.brand, d.name)].filter(Boolean))] : [];
   if (chosenImg && !cands.includes(chosenImg)) cands.unshift(chosenImg);
-  $("picks").innerHTML = cands.slice(0, 7).map(u => `<button type="button" data-u="${esc(u)}" class="${u === img ? "on" : ""}" style="background-image:url('${esc(px(u))}')"></button>`).join("");
+  $("picks").innerHTML = cands.slice(0, 7).map((u, i) => `<button type="button" data-u="${esc(u)}" class="${u === img ? "on" : ""}" aria-label="Bild ${i + 1} wählen" aria-pressed="${u === img}" style="background-image:url('${esc(px(u))}')"></button>`).join("");
   document.querySelectorAll("#ownType button").forEach(b => b.classList.toggle("on", b.dataset.v === ownType));
   $("fake").style.display = ownType === "dupe" ? "" : "none";
 }
@@ -276,7 +279,7 @@ $("picks").addEventListener("click", e => { const u = e.target.dataset.u; if (u)
 $("ownType").addEventListener("click", e => { const v = e.target.dataset.v; if (v) { ownType = v; renderStep2(); if (v === "dupe") $("fake").focus(); } });
 document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { $("worn").value = Math.max(0, (+$("worn").value || 0) + +b.dataset.step); });
 $("backBtn").onclick = () => showStep1();
-$("cancel").onclick = () => closeOv("addOverlay");
+$("cancel").onclick = $("qCancel").onclick = () => closeOv("addOverlay");
 
 $("step2").addEventListener("submit", e => {
   e.preventDefault();
@@ -361,9 +364,9 @@ const cornerBtns = p => `<div class="corner" onclick="event.stopPropagation()">
 const refillBtn = p => `<button class="refill" onclick="event.stopPropagation();setEmpty(${p.id},false)">${I.refill}Nachgekauft</button>`;
 
 const quick = p => `<div class="quick" onclick="event.stopPropagation()">
-  <button onclick="wear(${p.id},-1)" title="Einmal abziehen">${I.minus}</button>
+  <button onclick="wear(${p.id},-1)" title="Einmal abziehen" aria-label="Einmal abziehen">${I.minus}</button>
   <b data-count="${p.id}">${p.worn}</b>
-  <button class="plus" onclick="wear(${p.id},1)" title="Heute getragen">${I.plus}</button></div>`;
+  <button class="plus" onclick="wear(${p.id},1)" title="Heute getragen" aria-label="Heute getragen">${I.plus}</button></div>`;
 const dupeLine = p => p.fake ? `Dupe: <b>${esc(p.fake)}</b>` : `Original`;
 
 function renderToday() {
@@ -377,7 +380,7 @@ function renderToday() {
   $("tImg").style.backgroundImage = `url('${px(p.img)}')`;
   $("tLabel").textContent = `Empfehlung für heute · ${SEASON_ICON[s]} ${s}`;
   $("tName").textContent = display(p);
-  $("tSub").textContent = `${p.brand} ${p.name} · zuletzt ${ago(p.lastWorn)}`;
+  $("tSub").textContent = `${p.fake ? `${p.brand} ${p.name}` : p.brand} · ${p.lastWorn ? "zuletzt " + ago(p.lastWorn) : p.worn ? p.worn + "× getragen" : "noch nie getragen"}`;
   $("tWear").onclick = () => wear(p.id, 1);
   $("tOther").style.display = cands.length > 1 ? "" : "none";
 }
@@ -425,7 +428,8 @@ function render() {
   $("sCount").textContent = items.filter(p => !p.empty).length;
   $("sWorn").textContent = items.reduce((s, p) => s + p.worn, 0);
   const fav = [...items].sort((a, b) => b.worn - a.worn)[0];
-  $("sFav").textContent = fav && fav.worn ? display(fav) : "–";
+  $("sFav").textContent = fav?.worn ? display(fav) : "";
+  $("sFavBox").hidden = !fav?.worn;
   $("vGrid").classList.toggle("on", view === "grid");
   $("vList").classList.toggle("on", view === "list");
   renderToday();
@@ -440,13 +444,13 @@ function render() {
   if (view === "grid") {
     $("list").className = "grid";
     $("list").innerHTML = list.map((p, i) => `
-      <article class="card${p.empty ? " is-empty" : ""}" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="openDetail(${p.id})">
-        <span class="badge ${p.empty ? "gone" : p.fake ? "" : "orig"}">${p.empty ? "Leer" : p.fake ? "Dupe" : "Original"}</span>
+      <article class="card${p.empty ? " is-empty" : ""}" onclick="openDetail(${p.id})">
+        ${p.empty ? `<span class="badge">Leer</span>` : ""}
         ${cornerBtns(p)}
         <div class="card-img" style="background-image:url('${esc(px(p.img))}')"></div>
         <div class="card-body">
           <div class="brand">${esc(p.brand)}</div>
-          <div class="name">${esc(p.name)}</div>
+          <button class="name" onclick="event.stopPropagation();openDetail(${p.id})">${esc(p.name)}</button>
           <div class="dupe">${dupeLine(p)}</div>
           <div class="card-foot">${seasonDots(p.seasons)}${p.empty ? refillBtn(p) : quick(p)}</div>
         </div>
@@ -454,11 +458,11 @@ function render() {
   } else {
     $("list").className = "rows";
     $("list").innerHTML = list.map((p, i) => `
-      <div class="row${p.empty ? " is-empty" : ""}" style="animation-delay:${Math.min(i, 15) * 20}ms" onclick="openDetail(${p.id})">
+      <div class="row${p.empty ? " is-empty" : ""}" onclick="openDetail(${p.id})">
         <div class="row-img" style="background-image:url('${esc(px(p.img))}')"></div>
-        <div><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div></div>
+        <div><div class="brand">${esc(p.brand)}</div><button class="name" onclick="event.stopPropagation();openDetail(${p.id})">${esc(p.name)}</button></div>
         <div class="dupe col-dupe">${dupeLine(p)}</div>
-        <div class="last">${p.empty ? "leer seit " + ago(p.empty).replace(/^vor /, "") : ago(p.lastWorn)}</div>
+        <div class="last">${p.empty ? "leer seit " + ago(p.empty).replace(/^vor /, "") : p.worn && !p.lastWorn ? "" : ago(p.lastWorn)}</div>
         ${p.empty ? refillBtn(p) : quick(p)}
         ${cornerBtns(p)}
       </div>`).join("");
@@ -476,14 +480,15 @@ function openDetail(id) {
     (p.year || p.perfumer) && ["Erschienen", [p.year, p.perfumer].filter(Boolean).join(" · ")],
   ].filter(Boolean);
   $("drawer").innerHTML = `
-    <div class="d-img" style="background-image:url('${esc(px(p.img))}')"><button class="d-close" onclick="closeOv('detailOverlay')">${I.close}</button></div>
+    <button class="d-close" aria-label="Schließen" onclick="closeOv('detailOverlay')">${I.close}</button>
+    <div class="d-img" style="background-image:url('${esc(px(p.img))}')"></div>
     <div class="d-body">
       <div class="eyebrow">${esc(p.brand)}</div>
       <h2>${esc(p.name)}</h2>
       <div class="d-dupe">${p.fake ? `Dein Dupe: <b>${esc(p.fake)}</b>` : "Du hast das Original"}</div>
       ${p.description ? `<p class="pdesc">${esc(p.description)}</p>` : ""}
       ${p.empty ? `<div class="d-empty">${I.empty}<div><b>Leer gegangen</b><small>${ago(p.empty)} · ${p.worn}× getragen</small></div>${refillBtn(p)}</div>` : ""}
-      <div class="d-count"><div><b class="d-num" data-count="${p.id}">${p.worn}</b><small>× getragen · zuletzt ${ago(p.lastWorn)}${p.bought > 1 ? ` · ${p.bought}. Flasche` : ""}</small></div>${p.empty ? "" : quick(p)}</div>
+      <div class="d-count"><div><b class="d-num" data-count="${p.id}">${p.worn}</b><small>× getragen${p.lastWorn ? " · zuletzt " + ago(p.lastWorn) : ""}${p.bought > 1 ? ` · ${p.bought}. Flasche` : ""}</small></div>${p.empty ? "" : quick(p)}</div>
       <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span>${esc(v)}</div>`).join("")}</div>
       <div class="label">Duftpyramide</div>
       <div class="pyr" style="margin-top:0">${pyramid(p)}</div>
@@ -493,7 +498,7 @@ function openDetail(id) {
         <button class="link danger" onclick="del(${p.id})">Entfernen</button>
       </div>
     </div>`;
-  openOv("detailOverlay");
+  if (!$("detailOverlay").classList.contains("show")) { openOv("detailOverlay"); $("drawer").scrollTop = 0; $("drawer").focus({ preventScroll: true }); }
 }
 
 // ---------- Werkzeuge ----------
@@ -515,17 +520,18 @@ $("noteTags").onclick = e => {
 $("sort").addEventListener("change", render);
 $("vGrid").onclick = () => { view = "grid"; store.setItem(VIEW_KEY, view); render(); };
 $("vList").onclick = () => { view = "list"; store.setItem(VIEW_KEY, view); render(); };
-$("seasonChips").innerHTML = SEASONS.map(s => `<button class="chip" data-s="${s}">${SEASON_ICON[s]} ${s}</button>`).join("");
+$("seasonChips").innerHTML = SEASONS.map(s => `<button class="chip" aria-pressed="false" data-s="${s}">${SEASON_ICON[s]} ${s}</button>`).join("");
 $("seasonChips").onclick = e => {
   const s = e.target.closest(".chip")?.dataset.s; if (!s) return;
   seasonFilter = seasonFilter === s ? null : s;
-  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.s === seasonFilter));
+  document.querySelectorAll("#seasonChips .chip").forEach(c => { const on = c.dataset.s === seasonFilter; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); });
   render();
 };
 $("themeBtn").onclick = () => {
-  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; store.setItem(THEME_KEY, t);
-  document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0a0a0b" : "#f6f5f2";
+  // Standard ist die Systemeinstellung; gespeichert wird nur eine Abweichung davon
+  const root = document.documentElement, sys = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const t = (root.dataset.theme || sys) === "dark" ? "light" : "dark";
+  if (t === sys) { delete root.dataset.theme; store.removeItem(THEME_KEY); } else { root.dataset.theme = t; store.setItem(THEME_KEY, t); }
 };
 
 // Tastatur: N = hinzufügen, / = suchen, Esc = schließen
