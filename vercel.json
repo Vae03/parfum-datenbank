@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "regions": ["fra1"],
   "functions": {
     "api/keepalive.js": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
   },
