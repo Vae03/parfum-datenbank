@@ -16,6 +16,7 @@ Deine Parfum-Sammlung mit Originalen und Dupes. Live: **https://parfum-datenbank
 | `index.html`, `styles.css`, `app.js` | Oberfläche |
 | `api/search.js` | Suche in `data/perfumes.json` |
 | `api/collection.js` | Sammlung speichern/laden (Sync) |
+| `api/keepalive.js` | Täglicher Zeitstempel, damit Redis die Datenbank nicht wegen Inaktivität löscht |
 | `scripts/build-db.mjs` | baut `data/perfumes.json` aus den Fragrantica-CSV-Dateien |
 | `scripts/de.mjs` | deutsche Übersetzungen der Noten und Duftrichtungen |
 | `perfumes.js` | kleine Offline-Liste als Rückfall, falls die API nicht erreichbar ist |

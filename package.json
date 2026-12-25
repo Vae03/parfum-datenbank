@@ -6,6 +6,7 @@
     "node": "26.x"
   },
   "dependencies": {
+    "@vercel/schedules": "^0.1.0",
     "redis": "^6.4.0"
   },
   "devDependencies": {

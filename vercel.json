@@ -1,6 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "functions": {
+    "api/keepalive.js": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "schedules": {
+    "redis-keepalive": { "schedule": "0 4 * * *", "function": "api/keepalive" }
+  },
   "headers": [
     {
       "source": "/(.*)\\.(css|js)",
