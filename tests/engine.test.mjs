@@ -72,7 +72,7 @@ test("Empfehlung: Punkte sind ganze Zahlen von 0 bis 100 und nachrechenbar", () 
 });
 test("Empfehlung: Grade stehen nur in der Begründung, wenn das Wetter bekannt ist", () => {
   const txt = c => E.recommend([warm(1)], c)[0].factors.map(f => f.text).join(" ");
-  assert.match(txt({ now: WINTER, temp: 4 }), /4 °C/);
+  assert.match(txt({ now: WINTER, temp: 4 }), /4\s°C/);
   assert.doesNotMatch(txt({ now: WINTER }), /°C/);
 });
 
@@ -181,4 +181,44 @@ test("Sync: stampChanges lässt Unverändertes in Ruhe und hebt Löschungen wied
 test("Verbinden: derselbe Duft auf zwei Geräten erscheint danach nur einmal", () => {
   const m = E.connectMerge({ items: [{ id: 1, brand: "Dior", name: "Sauvage", fake: "", worn: 9, u: 1 }], del: {} }, { items: [{ id: 2, brand: "Dior", name: "Sauvage", fake: "", worn: 4, u: 1 }, { id: 3, brand: "Dior", name: "Sauvage", fake: "Dupe X", worn: 0 }], del: {} });
   assert.equal(m.items.length, 2); assert.equal(m.items.find(p => !p.fake).worn, 9);
+});
+
+// ---------- Begründungen ----------
+test("Gründe: ist nur Platz für einen, steht dort ein Vorteil", () => {
+  const [r] = E.recommend([warm(1, { worn: 4, lastWorn: SUMMER - 30 * DAY, daytime: "Nacht" })], { now: new Date(2026, 0, 15, 11, 0), temp: 2 });
+  assert.equal(E.reasonsOf(r, 1)[0].good, true);
+});
+test("Gründe: Unbekanntes gilt nicht als Vorteil", () => {
+  const [r] = E.recommend([P(1, { worn: 3 })], { now: WINTER, temp: 5 });
+  assert.doesNotMatch(E.reasonsOf(r, 5).map(f => f.text).join(), /nicht vermerkt|nicht hinterlegt|schwer einzuschätzen|Noch nicht von dir|unbekannt/);
+});
+test("Gründe: ähnlich wie gestern ist kein Vorteil", () => {
+  const items = [warm(1, { worn: 1, lastWorn: WINTER - DAY }), warm(2, { worn: 2, lastWorn: WINTER - 40 * DAY })];
+  const r = E.recommend(items, { now: WINTER, temp: 3 }).find(x => x.p.id === 2);
+  assert.match(r.factors.find(f => f.key === "abwechslung").text, /ähnlich wie N1/);
+  assert.ok(!E.reasonsOf(r, 5).some(f => f.good && /ähnlich/.test(f.text)));
+});
+test("Entdecken: ein Dupe, das man schon hat, gilt als vorhanden", () => {
+  const items = [P(1, { fake: "Détour Noir", fragranticaId: 7 })];
+  assert.ok(E.owns(items, { id: 99, brand: "Al Haramain", name: "Detour Noir" }));
+  assert.ok(E.owns(items, { id: 7, brand: "X", name: "Y" }));
+  assert.ok(!E.owns(items, { id: 98, brand: "Al Haramain", name: "Detour Noir Intense" }));
+  assert.ok(!E.owns([P(1)], { id: 98, brand: "A", name: "" }));
+});
+test("Empfehlung: dass ein neuer Duft noch nie getragen wurde, senkt den Geschmackswert nicht", () => {
+  const items = [warm(1, { votes: 20000, rating: 3.86 }), warm(2, { worn: 20, lastWorn: WINTER - 30 * DAY })];
+  const f = E.recommend(items, { now: WINTER, temp: 3 }).find(r => r.p.id === 1).factors.find(x => x.key === "vorliebe");
+  assert.ok(f.value >= .45, String(f.value));
+});
+test("Layering-Partner: der beste andere Duft, leere und unbekannte zählen nicht", () => {
+  const a = warm(1), items = [a, fresh(2, { empty: 1 }), P(3), warm(4), fresh(5)], m = E.partnerOf(items, a);
+  assert.ok([4, 5].includes(m.other.id)); assert.equal(m.score, Math.max(E.layer(a, items[3]).score, E.layer(a, items[4]).score));
+  assert.equal(E.partnerOf([a], a), null); assert.equal(E.partnerOf([P(3), a], P(3)), null);
+});
+test("Zähler von Hand ändern: Tagebuch und letztes Datum passen danach dazu", () => {
+  const p = warm(1, { worn: 3, lastWorn: 300, log: [{ t: 100 }, { t: 200 }, { t: 300 }] });
+  E.setWorn(p, 5); assert.equal(p.worn, 5); assert.equal(p.log.length, 3); assert.equal(p.lastWorn, 300);
+  E.setWorn(p, 1); assert.deepEqual([p.worn, p.log.length, p.lastWorn], [1, 1, 300]);
+  E.setWorn(p, 0); assert.deepEqual([p.worn, p.log, p.lastWorn], [0, undefined, null]);
+  const old = warm(2, { worn: 4, lastWorn: 900 }); E.setWorn(old, 0); assert.equal(old.lastWorn, null); assert.equal(E.logOf(old).length, 0);
 });

@@ -32,7 +32,9 @@ export async function PUT(request) {
   let data;
   try { data = JSON.parse(body); } catch { return json({ error: "Ungültiges JSON" }, 400); }
   if (!Array.isArray(data.items)) return json({ error: "items fehlt" }, 400);
-  const doc = { items: data.items, imgChoice: data.imgChoice || {}, updatedAt: Date.now() };
+  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  // v 2: mit Merkliste und Löschvermerken (del/wdel), damit zwei Geräte zusammengeführt werden können
+  const doc = { v: data.v === 2 ? 2 : 1, items: data.items, imgChoice: obj(data.imgChoice), wish: Array.isArray(data.wish) ? data.wish : [], del: obj(data.del), wdel: obj(data.wdel), updatedAt: Date.now() };
   await redis.set(keyFor(code), JSON.stringify(doc), { EX: TTL });
   return json({ ok: true, updatedAt: doc.updatedAt });
 }

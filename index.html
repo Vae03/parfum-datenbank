@@ -6,55 +6,61 @@
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Duftarchiv</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='3' width='14' height='5' rx='1.5' fill='%230071ec'/><rect x='5' y='9' width='22' height='20' rx='5' fill='%230071ec'/></svg>">
-<link rel="stylesheet" href="styles.css">
+<meta name="description" content="Deine Parfum-Sammlung mit Duftberater, Tagebuch und Duft-DNA">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Duftarchiv">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
 <script>try { const t = localStorage.getItem("parfum-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
 
-<nav class="bar">
+<header class="bar" id="bar">
   <div class="wrap bar-in">
-    <div class="logo"><span class="logo-mark"></span>Duftarchiv</div>
+    <a class="logo" href="/"><img src="/icons/icon.svg" alt="" width="28" height="28">Duftarchiv</a>
+    <span class="bar-title" id="barTitle" aria-hidden="true"></span>
     <div class="bar-actions">
-      <button class="icon-btn" id="syncBtn" aria-label="Geräte synchronisieren" title="Geräte synchronisieren"><span class="dot" id="syncDot"></span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></button>
-      <button class="icon-btn" id="themeBtn" aria-label="Hell oder dunkel" title="Hell oder dunkel"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>
-      <button class="btn primary" id="openAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Hinzufügen<kbd>N</kbd></button>
+      <button class="icon-btn" data-do="settings" aria-label="Einstellungen" title="Einstellungen"><span class="dot sync-dot"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8"/><circle cx="15" cy="7.5" r="2.7"/><circle cx="9" cy="16.5" r="2.7"/></svg></button>
+      <button class="btn primary bar-add" data-do="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Hinzufügen<kbd>N</kbd></button>
     </div>
-  </div>
-</nav>
-
-<header class="wrap hero">
-  <h1>Deine Sammlung</h1>
-  <div class="stats">
-    <span><b id="sCount">0</b> Düfte</span>
-    <span><b id="sWorn">0</b>-mal getragen</span>
-    <span id="sFavBox">Favorit: <b id="sFav"></b></span>
   </div>
 </header>
 
-<section class="wrap">
-  <div class="today" id="today">
-    <div class="today-img" id="tImg"></div>
-    <div class="today-txt">
-      <small id="tLabel">Heute</small>
-      <div class="today-name" id="tName"></div>
-      <div class="today-sub" id="tSub"></div>
-      <div class="today-act">
-        <button class="btn primary" id="tWear">Heute tragen</button>
-        <button class="btn ghost" id="tOther">Anderer Duft</button>
-      </div>
-    </div>
-  </div>
+<div class="dock">
+  <nav class="tabs" aria-label="Bereiche">
+    <button data-do="tab" data-tab="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c3.9 4.5 6.3 7.7 6.3 11.1a6.3 6.3 0 0 1-12.6 0c0-3.4 2.4-6.6 6.3-11.1z"/></svg><span>Heute</span></button>
+    <button data-do="tab" data-tab="sammlung"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Sammlung</span></button>
+    <button data-do="tab" data-tab="entdecken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.9 5.2 3.8 8.1 9 9-5.2.9-8.1 3.8-9 9-.9-5.2-3.8-8.1-9-9 5.2-.9 8.1-3.8 9-9z"/></svg><span>Entdecken</span></button>
+    <button data-do="tab" data-tab="profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z"/></svg><span>Profil</span></button>
+  </nav>
+  <button class="fab" data-do="add" aria-label="Duft hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
 
-  <div class="tools">
+<main>
+  <section class="wrap view" id="v-heute" data-title="Heute" hidden>
+    <h1>Heute</h1>
+    <p class="sub" id="hDate"></p>
+    <div id="heute"></div>
+  </section>
+
+  <section class="wrap view" id="v-sammlung" data-title="Sammlung" hidden>
+    <h1>Sammlung</h1>
+    <p class="sub stats"><span><b id="sCount">0</b> Düfte</span><span><b id="sWorn">0</b>-mal getragen</span></p>
+  <div class="tools" id="tools">
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" type="search" aria-label="Sammlung durchsuchen" placeholder="Name, Marke oder Note"></div>
-    <div class="chips" id="seasonChips"></div>
+    <div class="chips hscroll" id="seasonChips"></div>
     <button class="chip notes-btn" id="notesBtn" aria-expanded="false" aria-controls="notesPanel"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Noten<span id="notesCount"></span></button>
     <div class="tools-right">
       <select id="sort" aria-label="Sortierung">
         <option value="new">Neueste</option>
         <option value="worn">Meistgetragen</option>
         <option value="last">Zuletzt getragen</option>
+        <option value="stars">Am besten bewertet</option>
         <option value="az">A–Z</option>
         <option value="brand">Marke</option>
       </select>
@@ -76,16 +82,26 @@
   <div class="note-tags" id="noteTags"></div>
 
   <div id="list"></div>
-</section>
+  </section>
+
+  <section class="wrap view" id="v-entdecken" data-title="Entdecken" hidden>
+    <h1>Entdecken</h1>
+    <p class="sub">Passende Düfte aus über 13.000 bewerteten Parfums</p>
+    <div id="entdecken"></div>
+  </section>
+
+  <section class="wrap view" id="v-profil" data-title="Profil" hidden>
+    <h1>Profil</h1>
+    <p class="sub" id="pSub"></p>
+    <div id="profil"></div>
+  </section>
+</main>
 
 <footer class="wrap foot">
-  <button class="link" id="exportBtn">Export</button>
-  <button class="link" id="importBtn">Import</button>
-  <input type="file" id="importFile" accept="application/json" hidden>
-  <span class="foot-sep"></span>
   <a class="link" href="/impressum">Impressum</a>
   <a class="link" href="/datenschutz">Datenschutz</a>
 </footer>
+<input type="file" id="importFile" accept="application/json" hidden>
 
 <!-- Hinzufügen / Bearbeiten -->
 <div class="overlay" id="addOverlay">
@@ -160,22 +176,35 @@
 <!-- Sync -->
 <div class="overlay" id="syncOverlay">
   <div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
-    <h3 id="syncTitle">Geräte synchronisieren</h3>
-    <p class="muted">Denk dir einen geheimen Code aus (oder lass einen erzeugen) und gib ihn auf jedem Gerät ein. Alle Geräte mit demselben Code sehen dieselbe Sammlung. Wer den Code kennt, kann die Sammlung sehen – also lang und geheim halten.</p>
-    <div class="sync-row"><input id="syncCode" aria-label="Sync-Code" class="big-input" placeholder="Dein Sync-Code (mind. 8 Zeichen)" autocomplete="off" spellcheck="false"><button class="btn ghost" id="syncGen" type="button">Erzeugen</button></div>
-    <div class="muted small" id="syncStatus"></div>
+    <h2 id="syncTitle">Geräte verbinden</h2>
+    <p class="muted">Gib auf jedem Gerät denselben Code ein, dann siehst du überall dieselbe Sammlung. Beim ersten Verbinden werden beide Sammlungen zusammengeführt. Wer den Code kennt, sieht die Sammlung ebenfalls. Nimm also einen langen und behalte ihn für dich.</p>
+    <div class="sync-row"><input id="syncCode" aria-label="Sync-Code" class="big-input" placeholder="Sync-Code, mindestens 8 Zeichen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn ghost" id="syncGen" type="button">Erzeugen</button></div>
+    <p class="muted small" id="syncStatus" role="status"></p>
     <div class="s2-actions">
-      <button class="btn ghost" id="syncOff">Trennen</button>
+      <button class="btn ghost" id="syncCopy">Code kopieren</button>
       <button class="btn primary" id="syncOn">Verbinden</button>
     </div>
-    <p class="muted small sync-legal">Die Sammlung wird dann auf einem Server in Frankfurt gespeichert und nach 24 Monaten ohne Änderung automatisch gelöscht. <button class="link danger" id="syncDel" type="button">Online-Daten jetzt löschen</button> · <a class="link" href="/datenschutz#sync">Datenschutz</a></p>
+    <p class="muted small sync-legal">Auf dem iPhone speichern Safari und die App auf dem Home-Bildschirm getrennt voneinander. Mit demselben Code sind beide auf einem Stand.</p>
+    <p class="muted small sync-legal">Die Sammlung liegt dann auf einem Server in Frankfurt und wird nach 24 Monaten ohne Änderung gelöscht. <a class="link" href="/datenschutz#sync">Datenschutz</a></p>
+    <div class="sync-end"><button class="link" id="syncOff" type="button">Gerät trennen</button><button class="link danger" id="syncDel" type="button">Online-Daten löschen</button></div>
   </div>
 </div>
 
+<!-- Allgemeines Blatt: Einstellungen, Tagebuch, Duell, Layering -->
+<div class="overlay" id="genericOverlay">
+  <div class="sheet generic" id="gSheet" role="dialog" aria-modal="true" aria-labelledby="gTitle" tabindex="-1">
+    <div class="g-head"><h2 id="gTitle"></h2><button class="round-close" data-do="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="gBody"></div>
+  </div>
+</div>
+
+<!-- Duftjahr -->
+<div class="overlay story" id="recapOverlay"><div class="story-box" id="recapBox" role="dialog" aria-modal="true" aria-label="Dein Duftjahr" tabindex="-1"></div></div>
+
 <div class="toast" id="toast" role="status"></div>
 
-<script src="perfumes.js"></script>
-<script src="app.js"></script>
+<script src="/perfumes.js"></script>
+<script type="module" src="/app.js"></script>
 <!-- Vercel Web Analytics + Speed Insights -->
 <script src="/analytics.js" defer></script>
 </body>

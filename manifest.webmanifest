@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Duftarchiv",
+  "short_name": "Duftarchiv",
+  "description": "Deine Parfum-Sammlung mit Duftberater, Tagebuch und Duft-DNA",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "categories": ["lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Sammlung", "url": "/#sammlung" },
+    { "name": "Entdecken", "url": "/#entdecken" }
+  ]
+}

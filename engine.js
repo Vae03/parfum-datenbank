@@ -9,7 +9,7 @@ export const SEASONS = ["Frühling", "Sommer", "Herbst", "Winter"];
 export const seasonOf = d => SEASONS[[3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][d.getMonth()]];
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dayDiff = (a, b) => Math.round((new Date(a).setHours(12, 0, 0, 0) - new Date(b).setHours(12, 0, 0, 0)) / DAY);
-const deg = t => `${String(Math.round(t)).replace("-", "−")} °C`;
+const deg = t => `${String(Math.round(t)).replace("-", "−")}\u00a0°C`;
 
 // ---------- Duftprofil ----------
 export const AXES = ["Frisch", "Blumig", "Fruchtig", "Süß", "Würzig", "Holzig"];
@@ -66,6 +66,11 @@ const cos = (a, b) => { let d = 0, x = 0, y = 0; a.forEach((v, i) => { d += v * 
 
 // ---------- Tragen ----------
 export const logOf = p => p.log?.length ? p.log : p.lastWorn ? [{ t: p.lastWorn }] : [];
+/** Zähler von Hand gesetzt: das Tagebuch behält höchstens so viele Einträge, die neuesten zuerst */
+export function setWorn(p, n) {
+  const log = logOf(p); p.worn = n; if (log.length <= n) return;
+  p.log = log.slice(log.length - n); p.lastWorn = p.log.at(-1)?.t ?? null; if (!p.log.length) delete p.log;
+}
 const lastOf = p => Math.max(0, +(p.lastWorn || 0), ...logOf(p).map(e => e.t));
 
 // ---------- Vorliebe ----------
@@ -85,10 +90,10 @@ function liking(p, ctx, maxWorn) {
   }
   if (p.stars) { parts.push([(p.stars - 1) / 4, 3]); text = `Von dir mit ${p.stars} von 5 Sternen bewertet`; }
   if (p.duels) { const v = 1 / (1 + 10 ** ((1000 - (p.elo || 1000)) / 160)); parts.push([v, Math.min(2.5, .6 + p.duels * .3)]); if (!text) text = v > .55 ? "Gewinnt oft im Duell" : v < .45 ? "Verliert eher im Duell" : "Im Duell im Mittelfeld"; }
-  if (maxWorn >= 5) parts.push([p.worn / maxWorn, 1]);
+  if (maxWorn >= 5 && p.worn) parts.push([p.worn / maxWorn, 1]);      // nie getragen heißt noch nicht „mag ich nicht“
   const c = communityRating(p);
   if (c) { const v = .5 + (clamp((c.rating - 3.2) / 1.3) - .5) * (c.votes / (c.votes + 200)); parts.push([v, 1]); if (!text) text = `Auf Fragrantica ${c.rating.toFixed(1).replace(".", ",")} von 5`; }
-  return { value: parts.reduce((s, [v, w]) => s + v * w, 0) / parts.reduce((s, x) => s + x[1], 0), text: text || (maxWorn >= 5 && p.worn / maxWorn > .6 ? "Trägst du besonders oft" : "Noch nicht von dir bewertet") };
+  return { value: parts.reduce((s, [v, w]) => s + v * w, 0) / parts.reduce((s, x) => s + x[1], 0), text: text || (maxWorn >= 5 && p.worn / maxWorn > .6 ? "Trägst du besonders oft" : "Noch nicht von dir bewertet"), open: !text && !(maxWorn >= 5 && p.worn / maxWorn > .6) };
 }
 
 // ---------- Empfehlung ----------
@@ -111,8 +116,8 @@ function seasonFit(p, s) {
   return list.some(x => { const d = Math.abs(SEASONS.indexOf(x) - i); return d === 1 || d === 3; }) ? .45 : .1;
 }
 function climate(p, prof, now, temp) {
-  const s = seasonOf(now), sf = seasonFit(p, s), char = prof.heat > .4 ? "Warmer Duft" : prof.heat < -.3 ? "Frischer Duft" : "Ausgewogener Duft";
-  if (!prof.known) return { value: temp != null ? .3 + sf * .4 : sf * .8, text: p.seasons?.includes(s) ? `Passt zur Jahreszeit (${s})` : "Duftrichtung unbekannt, daher vorsichtig bewertet" };
+  const s = seasonOf(now), sf = seasonFit(p, s), char = prof.heat > .4 ? "Warm" : prof.heat < -.3 ? "Frisch" : "Ausgewogen";
+  if (!prof.known) return { value: temp != null ? .3 + sf * .4 : sf * .8, text: p.seasons?.includes(s) ? `Passt zur Jahreszeit (${s})` : "Duftrichtung unbekannt, daher vorsichtig bewertet", open: !p.seasons?.includes(s) };
   if (temp != null) {
     const value = .65 * tempFit(prof.heat, temp) + .35 * sf, heavy = temp > 17 - prof.heat * 12;
     return { value, text: value >= .7 ? `${char}, passt gut zu ${deg(temp)}` : value >= .45 ? `${char}, geht bei ${deg(temp)}` : `${char}, bei ${deg(temp)} eher zu ${heavy ? "schwer" : "leicht"}` };
@@ -122,24 +127,24 @@ function climate(p, prof, now, temp) {
 }
 function occasion(prof, occ) {
   const o = OCCASIONS[occ];
-  if (!prof.known) return { value: .5, text: `Für ${o.label} schwer einzuschätzen` };
+  if (!prof.known) return { value: .5, text: `Für ${o.label} schwer einzuschätzen`, open: true };
   const v = clamp(.55 * prof.axes.reduce((s, x, i) => s + x * o.axes[i], 0) + .45 * (1 - Math.min(1, Math.abs(prof.strength - o.ideal) / .6)));
   return { value: v, text: v >= .65 ? `Gute Wahl für ${o.label}` : v >= .45 ? `Geht für ${o.label}` : `Für ${o.label} eher ${prof.strength > o.ideal ? "zu kräftig" : "zu zurückhaltend"}` };
 }
 function daytime(p, prof, now, occ) {
   const evening = OCCASIONS[occ].evening || now.getHours() >= 17 || now.getHours() < 5;
   const kind = p.daytime || (prof.known ? prof.heat + prof.strength > 1.1 ? "Nacht" : prof.heat + prof.strength < 0 ? "Tag" : "Tag & Nacht" : "");
-  if (!kind) return { value: .6, text: "Tageszeit nicht hinterlegt" };
+  if (!kind) return { value: .6, text: "Tageszeit nicht hinterlegt", open: true };
   if (kind === "Tag & Nacht") return { value: .8, text: "Geht tagsüber und abends" };
   return (kind === "Nacht") === evening ? { value: 1, text: evening ? "Passt zum Abend" : "Passt in den Tag" } : { value: .25, text: evening ? "Eher ein Duft für tagsüber" : "Eher ein Duft für abends" };
 }
 function variety(p, prof, now, recent) {
   const last = lastOf(p);
   if (!last && !p.worn) return { value: .92, text: "Noch nie getragen" };
-  if (!last) return { value: .75, text: "Länger nicht getragen" };
+  if (!last) return { value: .75, text: "Letztes Tragen nicht vermerkt", open: true };
   const d = Math.max(0, dayDiff(now, last));
   let value = 1 - Math.exp(-d / 6), text = d <= 0 ? "Heute schon getragen" : d === 1 ? "Gestern erst getragen" : `Zuletzt vor ${d} Tagen getragen`;
-  if (recent && recent.p !== p && prof.known && recent.prof.known && cos(prof.axes, recent.prof.axes) > .97) { value *= .8; if (d > 6) text = `Riecht ähnlich wie ${recent.p.fake || recent.p.name} von gestern`; }
+  if (recent && recent.p !== p && prof.known && recent.prof.known && cos(prof.axes, recent.prof.axes) > .97) { value *= .59; if (d > 6) text = `Riecht ähnlich wie ${recent.p.fake || recent.p.name} von gestern`; }
   return { value, text };
 }
 /** ctx: { now: Date, temp?: °C, occ?: Schlüssel aus OCCASIONS, skip?: ids } → beste zuerst */
@@ -152,17 +157,20 @@ export function recommend(items, ctx) {
     const prof = profileOf(p);
     const f = { klima: climate(p, prof, now, ctx.temp ?? null), anlass: occasion(prof, occ), zeit: daytime(p, prof, now, occ), abwechslung: variety(p, prof, now, recent), vorliebe: liking(p, { temp: ctx.temp ?? null, occ }, maxWorn) };
     const label = { klima: ctx.temp != null ? "Wetter" : "Jahreszeit", anlass: "Anlass", zeit: "Tageszeit", abwechslung: "Abwechslung", vorliebe: "Dein Geschmack" };
-    const factors = Object.entries(f).map(([key, x]) => ({ key, label: label[key], weight: WEIGHTS[key], value: clamp(x.value), text: x.text }));
+    const factors = Object.entries(f).map(([key, x]) => ({ key, label: label[key], weight: WEIGHTS[key], value: clamp(x.value), text: x.text, open: !!x.open }));
     const raw = factors.reduce((s, x) => s + x.weight * x.value, 0);
     return { p, raw, score: Math.round(raw * 100), factors };
   }).sort((a, b) => b.raw - a.raw || a.p.id - b.p.id);
 }
-/** Die stärksten Gründe; ein deutlicher Nachteil wird mit genannt */
+/** Die stärksten Gründe; ein deutlicher Nachteil wird mit genannt. Unbekanntes (open) zählt nicht als Grund */
 export function reasonsOf(r, n = 3) {
-  const good = r.factors.filter(f => f.value >= .6).sort((a, b) => b.weight * b.value - a.weight * a.value).map(f => ({ ...f, good: true }));
-  const bad = r.factors.filter(f => f.value < .4).sort((a, b) => a.value * a.weight - b.value * b.weight).slice(0, 1).map(f => ({ ...f, good: false }));
+  const f = r.factors.filter(x => !x.open);
+  const good = f.filter(x => x.value >= .6).sort((a, b) => b.weight * b.value - a.weight * a.value).map(x => ({ ...x, good: true }));
+  const bad = f.filter(x => x.value < .4).sort((a, b) => a.value * a.weight - b.value * b.weight).slice(0, n > 1 || !good.length ? 1 : 0).map(x => ({ ...x, good: false }));
   return [...good.slice(0, n - bad.length), ...bad];
 }
+/** Hat man den Duft schon, als Original oder unter dem Namen des Dupes? */
+export const owns = (items, d) => items.some(p => p.fragranticaId === d.id || (p.fake && d.name && [nk(d.name), nk(d.brand + d.name)].includes(nk(p.fake))));
 
 // ---------- Duell ----------
 export function elo(win, lose) { const d = Math.round(32 * (1 - 1 / (1 + 10 ** ((lose - win) / 400)))); return [win + d, lose - d]; }
@@ -207,6 +215,12 @@ export function layer(a, b) {
   const heavy = pa.strength > .75 && pb.strength > .75 ? .2 : 0;
   const x = clamp(.42 * bridge + .36 * contrast + .22 * balance - heavy);
   return { first, second, shared, score: Math.round(30 + 68 * x), heavy: heavy > 0 };
+}
+/** Der beste Layering-Partner für einen Duft */
+export function partnerOf(items, p) {
+  if (!profileOf(p).known) return null;
+  const l = items.filter(x => x !== p && !x.empty && profileOf(x).known).map(x => layer(p, x)).sort((a, b) => b.score - a.score)[0];
+  return l ? { ...l, other: l.first === p ? l.second : l.first } : null;
 }
 export function bestLayers(items, n = 3) {
   const act = items.filter(p => !p.empty && profileOf(p).known), out = [];

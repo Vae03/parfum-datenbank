@@ -38,3 +38,13 @@ test("Schnell genug für 60 Düfte", () => {
   const seeds = DATA.slice(0, 60).map(r => ({ id: r[0] })), t = performance.now(); ix.find({ seeds, limit: 24 });
   assert.ok(performance.now() - t < 1500);
 });
+test("Für dich: die ersten Vorschläge gehen von verschiedenen Düften aus", () => {
+  const seeds = [["Xerjoff", "Naxos"], ["Dior", "Sauvage"], ["Giorgio Armani", "Acqua di Gio"], ["Creed", "Aventus"]].map(([b, n]) => ({ id: DATA.filter(r => r[1] === b && r[2].includes(n)).sort((x, y) => y[10] - x[10])[0][0], w: 1 }));
+  const first = ix.find({ seeds, limit: 20 }).slice(0, 4).map(d => d.seed);
+  assert.equal(new Set(first).size, 4, first.join());
+});
+test("Bei gleicher Ähnlichkeit gewinnt der bekanntere Duft", () => {
+  const row = (id, brand, name, votes) => [id, brand, name, "m", 2020, ["Zitrone"], ["Rose"], ["Moschus"], ["zitrisch", "blumig"], "", votes, 3.8, ["Sommer"], "Tag"];
+  const mini = createIndex([row(1, "A", "Start", 500), row(2, "B", "Klein", 200), row(3, "C", "Gross", 9000), [4, "D", "Anders", "m", 2020, ["Oud"], ["Leder"], ["Tabak"], ["ledrig"], "", 900, 4, ["Winter"], "Nacht"]]);
+  assert.equal(mini.find({ seeds: [{ id: 1 }], limit: 3 })[0].id, 3);
+});
